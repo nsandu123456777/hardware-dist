@@ -375,6 +375,16 @@ model Contact {
   linkedinUrl        String?        @map("linkedin_url")
   twitterHandle      String?        @map("twitter_handle")
   lifecycleStage     LifecycleStage @default(lead) @map("lifecycle_stage")
+  // Hardware demo (S2/3): full account record
+  tradingName        String?        @map("trading_name")
+  legalName          String?        @map("legal_name")
+  registrationNumber String?        @map("registration_number")
+  vatNumber          String?        @map("vat_number")
+  deliveryAddress    String?        @map("delivery_address")
+  billingAddress     String?        @map("billing_address")
+  creditTermsDays    Int?           @map("credit_terms_days")
+  creditLimit        Decimal?       @map("credit_limit") @db.Decimal(15, 2)
+  territory          String?
   contactType        ContactType?   @map("contact_type")
   leadScore          Int            @default(0) @map("lead_score")
   leadScoreBreakdown Json?          @map("lead_score_breakdown")
@@ -960,6 +970,12 @@ model Quote {
   dealId      String? @map("deal_id")
   companyId   String? @map("company_id")
   contactId   String? @map("contact_id")
+  // Hardware demo (S2/3): versioning + discount approval
+  version           Int       @default(1)
+  supersedesQuoteId String?   @map("supersedes_quote_id")
+  approvalStatus    String    @default("none") @map("approval_status")
+  approvedBy        String?   @map("approved_by")
+  approvedAt        DateTime? @map("approved_at")
 
   // Automotive Extension (optional - null for standard CRM quotes)
   type                 InvoiceType? // vehicle_sale, service, general (reuses InvoiceType)
@@ -2890,6 +2906,9 @@ model Invoice {
   // Finalization (immutability lock)
   finalizedAt DateTime? @map("finalized_at")
   finalizedBy String?   @map("finalized_by")
+  // Hardware demo (S2/3): mock GL bridge + source order
+  glPostedAt    DateTime? @map("gl_posted_at")
+  sourceOrderId String?   @map("source_order_id")
 
   // Audit
   ownerId   String   @map("owner_id")
@@ -4771,6 +4790,10 @@ model Supplier {
   // Business
   accountNumber String?  @map("account_number")
   paymentTerms  String?  @map("payment_terms") // "30 days", "COD"
+  // Hardware demo (S2/3): procurement defaults + scorecard target
+  defaultCurrency     String? @default("USD") @map("default_currency")
+  defaultLeadTimeDays Int?    @map("default_lead_time_days")
+  onTimeTargetPct     Int?    @default(95) @map("on_time_target_pct")
   creditLimit   Decimal? @map("credit_limit") @db.Decimal(12, 2)
   taxNumber     String?  @map("tax_number") // VAT number
 
@@ -4835,6 +4858,12 @@ model Part {
   quantityOnHand   Int     @default(0) @map("quantity_on_hand")
   quantityReserved Int     @default(0) @map("quantity_reserved")
   quantityOnOrder  Int     @default(0) @map("quantity_on_order")
+  // Hardware demo (S2/3): extra inventory states
+  quantityInTransit        Int @default(0) @map("quantity_in_transit")
+  quantityRefurbInProgress Int @default(0) @map("quantity_refurb_in_progress")
+  quantityRefurbReady      Int @default(0) @map("quantity_refurb_ready")
+  quantityHeldForSla       Int @default(0) @map("quantity_held_for_sla")
+  quantityDamaged          Int @default(0) @map("quantity_damaged")
   minStockLevel    Int     @default(0) @map("min_stock_level")
   maxStockLevel    Int?    @map("max_stock_level")
   reorderQuantity  Int?    @map("reorder_quantity")
@@ -4938,6 +4967,14 @@ model PurchaseOrder {
   poNumber    String              @map("po_number")
   status      PurchaseOrderStatus @default(DRAFT)
   totalAmount Decimal             @map("total_amount") @db.Decimal(12, 2)
+
+  // Hardware demo (S2/3): FX, landed cost, order-shortfall linkage
+  currency       String    @default("USD")
+  fxRate         Decimal?  @map("fx_rate") @db.Decimal(12, 6)
+  dutyMultiplier Decimal?  @map("duty_multiplier") @db.Decimal(6, 4)
+  landedCostZar  Decimal?  @map("landed_cost_zar") @db.Decimal(15, 2)
+  sourceOrderId  String?   @map("source_order_id")
+  acknowledgedAt DateTime? @map("acknowledged_at")
 
   notes String?
 
@@ -7948,3 +7985,196 @@ model RecruitmentEmail {
 // ============================================
 // ========== End Recruitment Module ==========
 // ============================================
+
+// ============================================================================
+// Hardware Distribution demo — Stage 2/3 (sales-to-cash + supply lifecycle)
+// Self-contained additive models. Cross-entity links are plain IDs (no FK
+// relations to existing models) to keep `db push` additive on the shared DB.
+// tenantId is a plain indexed column; queries filter by it (codebase pattern).
+// ============================================================================
+
+enum OrderStatus {
+  draft
+  partially_allocated
+  allocated
+  picking
+  picked
+  despatched
+  delivered
+  closed
+  cancelled
+}
+
+enum OrderLineStatus {
+  pending
+  backordered
+  partially_allocated
+  allocated
+  picked
+  despatched
+}
+
+model Order {
+  id          String      @id @default(uuid())
+  tenantId    String      @map("tenant_id")
+  orderNumber String      @map("order_number")
+  quoteId     String?     @map("quote_id")
+  contactId   String?     @map("contact_id")
+  branchId    String?     @map("branch_id")
+  invoiceId   String?     @map("invoice_id")
+  status      OrderStatus @default(draft)
+  currency    String      @default("ZAR")
+  subtotal    Decimal     @default(0) @db.Decimal(15, 2)
+  taxAmount   Decimal     @default(0) @map("tax_amount") @db.Decimal(15, 2)
+  total       Decimal     @default(0) @db.Decimal(15, 2)
+
+  courierName   String?   @map("courier_name")
+  waybillNumber String?   @map("waybill_number")
+  trackingUrl   String?   @map("tracking_url")
+  despatchedAt  DateTime? @map("despatched_at")
+  deliveredAt   DateTime? @map("delivered_at")
+
+  notes     String?
+  ownerId   String?   @map("owner_id")
+  createdBy String?   @map("created_by")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  closedAt  DateTime? @map("closed_at")
+
+  lineItems OrderLineItem[]
+
+  @@unique([tenantId, orderNumber])
+  @@index([tenantId, status])
+  @@index([tenantId, contactId])
+  @@map("orders")
+}
+
+model OrderLineItem {
+  id          String  @id @default(uuid())
+  orderId     String  @map("order_id")
+  partId      String? @map("part_id")
+  description String
+  quantity    Int
+  unitPrice   Decimal @map("unit_price") @db.Decimal(15, 2)
+  taxRate     Decimal @default(15) @map("tax_rate") @db.Decimal(5, 2)
+  total       Decimal @db.Decimal(15, 2)
+  sortOrder   Int     @default(0) @map("sort_order")
+
+  quantityAllocated   Int             @default(0) @map("quantity_allocated")
+  quantityBackordered Int             @default(0) @map("quantity_backordered")
+  quantityPicked      Int             @default(0) @map("quantity_picked")
+  quantityDespatched  Int             @default(0) @map("quantity_despatched")
+  status              OrderLineStatus @default(pending)
+  backorderPoId       String?         @map("backorder_po_id")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([partId])
+  @@map("order_line_items")
+}
+
+enum SerialState {
+  available
+  allocated
+  in_transit
+  refurb_in_progress
+  refurb_ready
+  held_for_sla
+  damaged
+  sold
+}
+
+enum SerialCondition {
+  new
+  refurb
+}
+
+model Serial {
+  id           String          @id @default(uuid())
+  tenantId     String          @map("tenant_id")
+  partId       String          @map("part_id")
+  serialNumber String          @map("serial_number")
+  state        SerialState     @default(available)
+  condition    SerialCondition @default(new)
+  orderId      String?         @map("order_id")
+  poId         String?         @map("po_id")
+  notes        String?
+  history      Json            @default("[]")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  @@unique([tenantId, serialNumber])
+  @@index([tenantId, partId])
+  @@index([tenantId, state])
+  @@map("serials")
+}
+
+enum AccountDocType {
+  bee_cert
+  nda
+  contract
+  customer_po
+  other
+}
+
+model AccountDocument {
+  id        String         @id @default(uuid())
+  tenantId  String         @map("tenant_id")
+  contactId String         @map("contact_id")
+  name      String
+  docType   AccountDocType @default(other) @map("doc_type")
+  fileUrl   String?        @map("file_url")
+  notes     String?
+  createdAt DateTime       @default(now()) @map("created_at")
+
+  @@index([tenantId, contactId])
+  @@map("account_documents")
+}
+
+enum SlaContractStatus {
+  draft
+  active
+  expired
+  cancelled
+}
+
+model SlaContract {
+  id             String            @id @default(uuid())
+  tenantId       String            @map("tenant_id")
+  contactId      String            @map("contact_id")
+  contractNumber String            @map("contract_number")
+  title          String
+  status         SlaContractStatus @default(active)
+  startDate      DateTime          @map("start_date")
+  endDate        DateTime          @map("end_date")
+  annualValue    Decimal           @default(0) @map("annual_value") @db.Decimal(15, 2)
+  notes          String?
+  createdAt      DateTime          @default(now()) @map("created_at")
+
+  @@unique([tenantId, contractNumber])
+  @@index([tenantId, contactId])
+  @@map("sla_contracts")
+}
+
+enum CreditNoteStatus {
+  draft
+  issued
+  applied
+}
+
+model CreditNote {
+  id               String           @id @default(uuid())
+  tenantId         String           @map("tenant_id")
+  creditNoteNumber String           @map("credit_note_number")
+  invoiceId        String?          @map("invoice_id")
+  contactId        String?          @map("contact_id")
+  amount           Decimal          @default(0) @db.Decimal(15, 2)
+  reason           String?
+  status           CreditNoteStatus @default(issued)
+  createdAt        DateTime         @default(now()) @map("created_at")
+
+  @@unique([tenantId, creditNoteNumber])
+  @@index([tenantId, contactId])
+  @@map("credit_notes")
+}
