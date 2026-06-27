@@ -1,0 +1,212 @@
+@import '@fontsource-variable/inter';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Zorah CRM Theme
+ *
+ * ACCENT COLOR DEFAULTS:
+ * The primary/accent colors below match DEFAULT_ACCENT_HEX (#10b981 / emerald)
+ * from src/utils/colors.ts. This ensures no flash of wrong color on initial load.
+ * AccentColorProvider will override these with tenant branding after authentication.
+ *
+ * To change the default accent color, update BOTH:
+ * 1. src/utils/colors.ts - DEFAULT_ACCENT_HEX and DEFAULT_ACCENT_CSS_VAR
+ * 2. The --primary values below to match
+ *
+ * Design philosophy:
+ * - Emerald primary as default (configurable per tenant)
+ * - Warm neutral grays
+ * - Larger radius for softer, modern appearance
+ * - Semantic chart colors for data visualization
+ */
+@layer base {
+  :root {
+    /* Base - Warm white with subtle warmth */
+    --background: 40 20% 99%;
+    --foreground: 240 10% 10%;
+
+    /* Cards - Pure white for contrast */
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 10%;
+
+    /* Popovers */
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 10%;
+
+    /* Primary - Emerald green (matches DEFAULT_ACCENT_HEX #10b981) */
+    --primary: 160 84% 39%;
+    --primary-foreground: 0 0% 100%;
+
+    /* Secondary - Warm stone gray */
+    --secondary: 40 10% 95%;
+    --secondary-foreground: 240 10% 20%;
+
+    /* Muted - Subtle warm gray */
+    --muted: 40 10% 96%;
+    --muted-foreground: 240 5% 46%;
+
+    /* Accent - Light emerald tint for hover states */
+    --accent: 160 29% 95%;
+    --accent-foreground: 160 84% 29%;
+
+    /* Destructive - Warm red */
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Borders - Warm gray */
+    --border: 40 10% 90%;
+    --input: 40 10% 90%;
+    --ring: 160 84% 39%;
+
+    /* Slightly larger radius */
+    --radius: 0.625rem;
+
+    /* Sidebar */
+    --sidebar-background: 40 15% 97%;
+    --sidebar-foreground: 240 10% 10%;
+    --sidebar-primary: 160 84% 39%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 160 29% 95%;
+    --sidebar-accent-foreground: 160 84% 29%;
+    --sidebar-border: 40 10% 92%;
+    --sidebar-ring: 160 84% 39%;
+
+    /* Chart colors - Semantic and accessible */
+    --chart-1: 160 84% 39%;
+    --chart-2: 217 91% 60%;
+    --chart-3: 35 92% 50%;
+    --chart-4: 280 60% 55%;
+    --chart-5: 200 80% 50%;
+
+    /* Success/Warning/Info - These are semantic, not accent-based */
+    --success: 160 60% 45%;
+    --success-foreground: 0 0% 100%;
+    --warning: 35 92% 50%;
+    --warning-foreground: 0 0% 100%;
+    --info: 200 80% 50%;
+    --info-foreground: 0 0% 100%;
+  }
+
+  .dark {
+    /* Base - Deep warm charcoal */
+    --background: 240 10% 6%;
+    --foreground: 40 20% 95%;
+
+    /* Cards - Slightly elevated */
+    --card: 240 10% 9%;
+    --card-foreground: 40 20% 95%;
+
+    /* Popovers */
+    --popover: 240 10% 9%;
+    --popover-foreground: 40 20% 95%;
+
+    /* Primary - Brighter emerald for dark mode */
+    --primary: 160 89% 49%;
+    --primary-foreground: 240 10% 6%;
+
+    /* Secondary */
+    --secondary: 240 8% 16%;
+    --secondary-foreground: 40 20% 95%;
+
+    /* Muted */
+    --muted: 240 8% 16%;
+    --muted-foreground: 40 10% 60%;
+
+    /* Accent - Dark emerald tint for hover states */
+    --accent: 160 21% 18%;
+    --accent-foreground: 160 67% 70%;
+
+    /* Destructive */
+    --destructive: 0 62% 50%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Borders */
+    --border: 240 8% 18%;
+    --input: 240 8% 18%;
+    --ring: 160 89% 49%;
+
+    /* Sidebar */
+    --sidebar-background: 240 10% 7%;
+    --sidebar-foreground: 40 20% 95%;
+    --sidebar-primary: 160 89% 49%;
+    --sidebar-primary-foreground: 240 10% 6%;
+    --sidebar-accent: 160 21% 18%;
+    --sidebar-accent-foreground: 160 67% 70%;
+    --sidebar-border: 240 8% 16%;
+    --sidebar-ring: 160 89% 49%;
+
+    /* Chart colors - Dark mode */
+    --chart-1: 160 89% 49%;
+    --chart-2: 217 91% 65%;
+    --chart-3: 35 90% 55%;
+    --chart-4: 280 55% 60%;
+    --chart-5: 200 75% 55%;
+
+    /* Semantic colors - These are semantic, not accent-based */
+    --success: 160 55% 50%;
+    --success-foreground: 240 10% 6%;
+    --warning: 35 90% 55%;
+    --warning-foreground: 240 10% 6%;
+    --info: 200 75% 55%;
+    --info-foreground: 240 10% 6%;
+  }
+  .maplibregl-popup-content {
+    @apply bg-transparent! shadow-none! p-0! rounded-none!;
+  }
+  .maplibregl-popup-tip {
+    @apply hidden!;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground overflow-hidden;
+    font-family:
+      'Inter Variable',
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.3);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.5);
+}
+
+/* Scrollbar hide utility */
+@layer utilities {
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+}

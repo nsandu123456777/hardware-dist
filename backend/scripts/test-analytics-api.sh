@@ -1,0 +1,7 @@
+#!/bin/bash
+TOKEN="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiJmNzZmZTA5OC0xZTIwLTQ4YzAtYjdiYS00YzIwZDQ0OTJkOTEiLCJ0ZW5hbnRJZCI6IjlkMGRiN2Q5LTQwMjAtNGM4My05MzUwLWE5NzMwZjQ1NWIzMSIsImVtYWlsIjoiam9lY3JvbmplMDNAZ21haWwuY29tIiwiaWF0IjoxNzY5OTkyMTA3LCJleHAiOjE3Njk5OTU3MDd9.7Z7MmeC0DzFqU1tJp6A34w8Ohkqh14o99e4C9Z4yqdU"
+TENANT="9d0db7d9-4020-4c83-9350-a9730f455b31"
+
+curl -s "http://localhost:4000/v1/deals/analytics/dashboard?startDate=2024-01-01&endDate=2026-02-02" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "X-Tenant-ID: $TENANT"

@@ -1,0 +1,2 @@
+-- AlterTable (rollback)
+ALTER TABLE "messages" DROP COLUMN "is_private";

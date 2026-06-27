@@ -1,0 +1,58 @@
+{
+  "displayName": "Zorah CRM - Infrastructure",
+  "gridLayout": {
+    "columns": "2",
+    "widgets": [
+      {
+        "title": "Container CPU Usage",
+        "xyChart": {
+          "dataSets": [{
+            "timeSeriesQuery": {
+              "prometheusQuery": "sum(rate(zorah_crm_process_cpu_seconds_total[5m])) * 100"
+            }
+          }]
+        }
+      },
+      {
+        "title": "Memory Usage (Heap MB)",
+        "xyChart": {
+          "dataSets": [{
+            "timeSeriesQuery": {
+              "prometheusQuery": "zorah_crm_nodejs_heap_size_used_bytes / 1024 / 1024"
+            }
+          }]
+        }
+      },
+      {
+        "title": "Event Loop Lag (seconds)",
+        "xyChart": {
+          "dataSets": [{
+            "timeSeriesQuery": {
+              "prometheusQuery": "zorah_crm_nodejs_eventloop_lag_seconds"
+            }
+          }],
+          "thresholds": [{"value": 0.1, "color": "YELLOW", "label": "Warning (100ms)"}]
+        }
+      },
+      {
+        "title": "Database Query Duration (p95 by model)",
+        "xyChart": {
+          "dataSets": [{
+            "timeSeriesQuery": {
+              "prometheusQuery": "histogram_quantile(0.95, sum(rate(zorah_crm_db_query_duration_seconds_bucket[5m])) by (le, model))"
+            }
+          }]
+        }
+      },
+      {
+        "title": "Health Check Status",
+        "scorecard": {
+          "timeSeriesQuery": {
+            "prometheusQuery": "min(zorah_crm_health_status)"
+          },
+          "thresholds": [{"value": 1, "color": "GREEN"}, {"value": 0, "color": "RED"}]
+        }
+      }
+    ]
+  }
+}

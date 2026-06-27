@@ -1,0 +1,19 @@
+{
+  "workflow_mode": "interactive",
+  "created": "2026-01-16",
+  "version": "2.0",
+  "gates": {
+    "confirm_phase_start": true,
+    "confirm_destructive_operations": true,
+    "require_verification_before_next_task": false
+  },
+  "parallelization": {
+    "max_concurrent_agents": 3,
+    "skip_checkpoints": true,
+    "min_plans_for_parallel": 2
+  },
+  "preferences": {
+    "commit_after_each_task": true,
+    "auto_update_state": true
+  }
+}

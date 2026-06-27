@@ -1,0 +1,48 @@
+{
+  "displayName": "Zorah CRM - Multi-Tenant",
+  "gridLayout": {
+    "columns": "2",
+    "widgets": [
+      {
+        "title": "Request Rate by Tenant (Top 10)",
+        "xyChart": {
+          "dataSets": [{
+            "timeSeriesQuery": {
+              "prometheusQuery": "topk(10, sum(rate(zorah_crm_http_requests_total[5m])) by (tenant_id))"
+            }
+          }]
+        }
+      },
+      {
+        "title": "Error Rate by Tenant",
+        "xyChart": {
+          "dataSets": [{
+            "timeSeriesQuery": {
+              "prometheusQuery": "sum(rate(zorah_crm_http_requests_total{status_code=~\"5..\"}[5m])) by (tenant_id) / sum(rate(zorah_crm_http_requests_total[5m])) by (tenant_id) * 100"
+            }
+          }]
+        }
+      },
+      {
+        "title": "P99 Latency by Tenant",
+        "xyChart": {
+          "dataSets": [{
+            "timeSeriesQuery": {
+              "prometheusQuery": "histogram_quantile(0.99, sum(rate(zorah_crm_http_request_duration_seconds_bucket[5m])) by (le, tenant_id))"
+            }
+          }]
+        }
+      },
+      {
+        "title": "WebSocket Connections by Tenant",
+        "xyChart": {
+          "dataSets": [{
+            "timeSeriesQuery": {
+              "prometheusQuery": "sum(zorah_crm_websocket_connections_active) by (tenant_id)"
+            }
+          }]
+        }
+      }
+    ]
+  }
+}

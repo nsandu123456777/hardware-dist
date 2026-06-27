@@ -1,0 +1,5 @@
+export { VehicleMediaService } from './vehicle-media.service.js'
+export { VehicleMediaController } from './vehicle-media.controller.js'
+export { default as vehicleMediaRoutes } from './vehicle-media.routes.js'
+export * from './vehicle-media.schema.js'
+export * from './vehicle-media.types.js'

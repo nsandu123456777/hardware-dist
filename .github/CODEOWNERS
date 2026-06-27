@@ -1,0 +1,36 @@
+# CODEOWNERS - Defines who must review changes to specific paths
+# Syntax: path @github-username or @org/team-name
+# Docs: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Default owners for everything in the repo
+* @joecronje
+
+# Frontend ownership
+/frontend/ @joecronje
+
+# Backend ownership
+/backend/ @joecronje
+
+# Infrastructure and CI/CD
+/.github/ @joecronje
+/docker/ @joecronje
+*.yml @joecronje
+*.yaml @joecronje
+
+# Database schema changes - require careful review
+/backend/prisma/ @joecronje
+
+# Security-sensitive areas - require security review
+/backend/src/modules/auth/ @joecronje
+/backend/src/middleware/ @joecronje
+/backend/src/config/ @joecronje
+
+# Documentation
+/docs/ @joecronje
+*.md @joecronje
+
+# Mobile app
+/mobile/ @joecronje
+
+# Environment and secrets (should rarely change)
+.env* @joecronje

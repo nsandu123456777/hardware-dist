@@ -1,0 +1,773 @@
+{
+  "findings": {
+    "critical": [
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: tenant",
+        "description": "Prisma model \"Tenant\" expects table \"tenant\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model Tenant",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: user",
+        "description": "Prisma model \"User\" expects table \"user\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model User",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: tenantuser",
+        "description": "Prisma model \"TenantUser\" expects table \"tenantuser\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model TenantUser",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: role",
+        "description": "Prisma model \"Role\" expects table \"role\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model Role",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: contact",
+        "description": "Prisma model \"Contact\" expects table \"contact\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model Contact",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: contactgroup",
+        "description": "Prisma model \"ContactGroup\" expects table \"contactgroup\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model ContactGroup",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: company",
+        "description": "Prisma model \"Company\" expects table \"company\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model Company",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: pipelines.deals",
+        "description": "Prisma field \"Pipeline.deals\" expects column \"deals\" but it doesn't exist.",
+        "location": "schema.prisma - model Pipeline, field deals",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: pipelines.stages",
+        "description": "Prisma field \"Pipeline.stages\" expects column \"stages\" but it doesn't exist.",
+        "location": "schema.prisma - model Pipeline, field stages",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: pipelines.fieldDefinitions",
+        "description": "Prisma field \"Pipeline.fieldDefinitions\" expects column \"fieldDefinitions\" but it doesn't exist.",
+        "location": "schema.prisma - model Pipeline, field fieldDefinitions",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: pipeline_stages.deals",
+        "description": "Prisma field \"PipelineStage.deals\" expects column \"deals\" but it doesn't exist.",
+        "location": "schema.prisma - model PipelineStage, field deals",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: deal",
+        "description": "Prisma model \"Deal\" expects table \"deal\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model Deal",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: product",
+        "description": "Prisma model \"Product\" expects table \"product\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model Product",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: productvariable",
+        "description": "Prisma model \"ProductVariable\" expects table \"productvariable\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model ProductVariable",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: quotes.lineItems",
+        "description": "Prisma field \"Quote.lineItems\" expects column \"lineItems\" but it doesn't exist.",
+        "location": "schema.prisma - model Quote, field lineItems",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: quotes.recipients",
+        "description": "Prisma field \"Quote.recipients\" expects column \"recipients\" but it doesn't exist.",
+        "location": "schema.prisma - model Quote, field recipients",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: quotes.comments",
+        "description": "Prisma field \"Quote.comments\" expects column \"comments\" but it doesn't exist.",
+        "location": "schema.prisma - model Quote, field comments",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: quotes.activities",
+        "description": "Prisma field \"Quote.activities\" expects column \"activities\" but it doesn't exist.",
+        "location": "schema.prisma - model Quote, field activities",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: quotes.booking",
+        "description": "Prisma field \"Quote.booking\" expects column \"booking\" but it doesn't exist.",
+        "location": "schema.prisma - model Quote, field booking",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: quotetemplate",
+        "description": "Prisma model \"QuoteTemplate\" expects table \"quotetemplate\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model QuoteTemplate",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: meeting_types.bookings",
+        "description": "Prisma field \"MeetingType.bookings\" expects column \"bookings\" but it doesn't exist.",
+        "location": "schema.prisma - model MeetingType, field bookings",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: useravailability",
+        "description": "Prisma model \"UserAvailability\" expects table \"useravailability\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model UserAvailability",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: booking",
+        "description": "Prisma model \"Booking\" expects table \"booking\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model Booking",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: conversations.messages",
+        "description": "Prisma field \"Conversation.messages\" expects column \"messages\" but it doesn't exist.",
+        "location": "schema.prisma - model Conversation, field messages",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: conversations.activities",
+        "description": "Prisma field \"Conversation.activities\" expects column \"activities\" but it doesn't exist.",
+        "location": "schema.prisma - model Conversation, field activities",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: conversations.quote",
+        "description": "Prisma field \"Conversation.quote\" expects column \"quote\" but it doesn't exist.",
+        "location": "schema.prisma - model Conversation, field quote",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: conversations.invoice",
+        "description": "Prisma field \"Conversation.invoice\" expects column \"invoice\" but it doesn't exist.",
+        "location": "schema.prisma - model Conversation, field invoice",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: conversations.folders",
+        "description": "Prisma field \"Conversation.folders\" expects column \"folders\" but it doesn't exist.",
+        "location": "schema.prisma - model Conversation, field folders",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: conversations.tags",
+        "description": "Prisma field \"Conversation.tags\" expects column \"tags\" but it doesn't exist.",
+        "location": "schema.prisma - model Conversation, field tags",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: inbox_folders.conversations",
+        "description": "Prisma field \"InboxFolder.conversations\" expects column \"conversations\" but it doesn't exist.",
+        "location": "schema.prisma - model InboxFolder, field conversations",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: inbox_tags.conversations",
+        "description": "Prisma field \"InboxTag.conversations\" expects column \"conversations\" but it doesn't exist.",
+        "location": "schema.prisma - model InboxTag, field conversations",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: sequence",
+        "description": "Prisma model \"Sequence\" expects table \"sequence\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model Sequence",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: custom_tables.fields",
+        "description": "Prisma field \"CustomTable.fields\" expects column \"fields\" but it doesn't exist.",
+        "location": "schema.prisma - model CustomTable, field fields",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: custom_tables.records",
+        "description": "Prisma field \"CustomTable.records\" expects column \"records\" but it doesn't exist.",
+        "location": "schema.prisma - model CustomTable, field records",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: custom_tables.views",
+        "description": "Prisma field \"CustomTable.views\" expects column \"views\" but it doesn't exist.",
+        "location": "schema.prisma - model CustomTable, field views",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: customfield",
+        "description": "Prisma model \"CustomField\" expects table \"customfield\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model CustomField",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: customrecord",
+        "description": "Prisma model \"CustomRecord\" expects table \"customrecord\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model CustomRecord",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: customview",
+        "description": "Prisma model \"CustomView\" expects table \"customview\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model CustomView",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: sequence_steps.emails",
+        "description": "Prisma field \"SequenceStep.emails\" expects column \"emails\" but it doesn't exist.",
+        "location": "schema.prisma - model SequenceStep, field emails",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: sequence_enrollments.emails",
+        "description": "Prisma field \"SequenceEnrollment.emails\" expects column \"emails\" but it doesn't exist.",
+        "location": "schema.prisma - model SequenceEnrollment, field emails",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: email_connections.conversations",
+        "description": "Prisma field \"EmailConnection.conversations\" expects column \"conversations\" but it doesn't exist.",
+        "location": "schema.prisma - model EmailConnection, field conversations",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: email_connections.emailLogs",
+        "description": "Prisma field \"EmailConnection.emailLogs\" expects column \"emailLogs\" but it doesn't exist.",
+        "location": "schema.prisma - model EmailConnection, field emailLogs",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: chatwoot_connections.inboxes",
+        "description": "Prisma field \"ChatwootConnection.inboxes\" expects column \"inboxes\" but it doesn't exist.",
+        "location": "schema.prisma - model ChatwootConnection, field inboxes",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: chatwoot_connections.conversations",
+        "description": "Prisma field \"ChatwootConnection.conversations\" expects column \"conversations\" but it doesn't exist.",
+        "location": "schema.prisma - model ChatwootConnection, field conversations",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: group_automations.executions",
+        "description": "Prisma field \"GroupAutomation.executions\" expects column \"executions\" but it doesn't exist.",
+        "location": "schema.prisma - model GroupAutomation, field executions",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: promotions.usages",
+        "description": "Prisma field \"Promotion.usages\" expects column \"usages\" but it doesn't exist.",
+        "location": "schema.prisma - model Promotion, field usages",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: promotions.invoices",
+        "description": "Prisma field \"Promotion.invoices\" expects column \"invoices\" but it doesn't exist.",
+        "location": "schema.prisma - model Promotion, field invoices",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: documenttemplate",
+        "description": "Prisma model \"DocumentTemplate\" expects table \"documenttemplate\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model DocumentTemplate",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: invoices.lineItems",
+        "description": "Prisma field \"Invoice.lineItems\" expects column \"lineItems\" but it doesn't exist.",
+        "location": "schema.prisma - model Invoice, field lineItems",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: invoices.recipients",
+        "description": "Prisma field \"Invoice.recipients\" expects column \"recipients\" but it doesn't exist.",
+        "location": "schema.prisma - model Invoice, field recipients",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: invoices.payments",
+        "description": "Prisma field \"Invoice.payments\" expects column \"payments\" but it doesn't exist.",
+        "location": "schema.prisma - model Invoice, field payments",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: invoices.activities",
+        "description": "Prisma field \"Invoice.activities\" expects column \"activities\" but it doesn't exist.",
+        "location": "schema.prisma - model Invoice, field activities",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: team_channels.members",
+        "description": "Prisma field \"TeamChannel.members\" expects column \"members\" but it doesn't exist.",
+        "location": "schema.prisma - model TeamChannel, field members",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Column missing: team_channels.messages",
+        "description": "Prisma field \"TeamChannel.messages\" expects column \"messages\" but it doesn't exist.",
+        "location": "schema.prisma - model TeamChannel, field messages",
+        "recommendation": "Run migrations to add the column"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: usernotificationpreferences",
+        "description": "Prisma model \"UserNotificationPreferences\" expects table \"usernotificationpreferences\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model UserNotificationPreferences",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: plans",
+        "description": "Prisma model \"Plan\" expects table \"plans\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model Plan",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: subscriptions",
+        "description": "Prisma model \"Subscription\" expects table \"subscriptions\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model Subscription",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: usage_records",
+        "description": "Prisma model \"UsageRecord\" expects table \"usage_records\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model UsageRecord",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: webhook_endpoints",
+        "description": "Prisma model \"WebhookEndpoint\" expects table \"webhook_endpoints\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model WebhookEndpoint",
+        "recommendation": "Run migrations to create the table"
+      },
+      {
+        "category": "Schema/Database Misalignment",
+        "title": "Table missing: webhook_deliveries",
+        "description": "Prisma model \"WebhookDelivery\" expects table \"webhook_deliveries\" but it doesn't exist in the database.",
+        "location": "schema.prisma - model WebhookDelivery",
+        "recommendation": "Run migrations to create the table"
+      }
+    ],
+    "high": [
+      {
+        "category": "Missing Constraint",
+        "title": "Missing NOT NULL: email_logs.to_addresses",
+        "description": "Schema requires field but DB allows NULL.",
+        "location": "schema.prisma - model EmailLog, field toAddresses",
+        "recommendation": "Add NOT NULL constraint or make field optional"
+      },
+      {
+        "category": "Missing Constraint",
+        "title": "Missing NOT NULL: two_factor_auth.backup_codes",
+        "description": "Schema requires field but DB allows NULL.",
+        "location": "schema.prisma - model TwoFactorAuth, field backupCodes",
+        "recommendation": "Add NOT NULL constraint or make field optional"
+      },
+      {
+        "category": "Missing Constraint",
+        "title": "Missing NOT NULL: export_jobs.entities",
+        "description": "Schema requires field but DB allows NULL.",
+        "location": "schema.prisma - model ExportJob, field entities",
+        "recommendation": "Add NOT NULL constraint or make field optional"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: tenants.parent_tenant_id",
+        "description": "Foreign key \"parent_tenant_id\" → tenants.id has no index. This causes slow JOINs.",
+        "location": "Table: tenants",
+        "recommendation": "Add index: @@index([parent_tenant_id]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: tenant_users.role_id",
+        "description": "Foreign key \"role_id\" → roles.id has no index. This causes slow JOINs.",
+        "location": "Table: tenant_users",
+        "recommendation": "Add index: @@index([role_id]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: refresh_tokens.user_id",
+        "description": "Foreign key \"user_id\" → users.id has no index. This causes slow JOINs.",
+        "location": "Table: refresh_tokens",
+        "recommendation": "Add index: @@index([user_id]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: contacts.created_by",
+        "description": "Foreign key \"created_by\" → users.id has no index. This causes slow JOINs.",
+        "location": "Table: contacts",
+        "recommendation": "Add index: @@index([created_by]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: companies.created_by",
+        "description": "Foreign key \"created_by\" → users.id has no index. This causes slow JOINs.",
+        "location": "Table: companies",
+        "recommendation": "Add index: @@index([created_by]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: deals.contact_id",
+        "description": "Foreign key \"contact_id\" → contacts.id has no index. This causes slow JOINs.",
+        "location": "Table: deals",
+        "recommendation": "Add index: @@index([contact_id]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: deals.company_id",
+        "description": "Foreign key \"company_id\" → companies.id has no index. This causes slow JOINs.",
+        "location": "Table: deals",
+        "recommendation": "Add index: @@index([company_id]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: deals.created_by",
+        "description": "Foreign key \"created_by\" → users.id has no index. This causes slow JOINs.",
+        "location": "Table: deals",
+        "recommendation": "Add index: @@index([created_by]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: deals.product_id",
+        "description": "Foreign key \"product_id\" → products.id has no index. This causes slow JOINs.",
+        "location": "Table: deals",
+        "recommendation": "Add index: @@index([product_id]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: activities.created_by",
+        "description": "Foreign key \"created_by\" → users.id has no index. This causes slow JOINs.",
+        "location": "Table: activities",
+        "recommendation": "Add index: @@index([created_by]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: quotes.company_id",
+        "description": "Foreign key \"company_id\" → companies.id has no index. This causes slow JOINs.",
+        "location": "Table: quotes",
+        "recommendation": "Add index: @@index([company_id]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: quotes.contact_id",
+        "description": "Foreign key \"contact_id\" → contacts.id has no index. This causes slow JOINs.",
+        "location": "Table: quotes",
+        "recommendation": "Add index: @@index([contact_id]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: quotes.template_id",
+        "description": "Foreign key \"template_id\" → quote_templates.id has no index. This causes slow JOINs.",
+        "location": "Table: quotes",
+        "recommendation": "Add index: @@index([template_id]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: conversations.email_connection_id",
+        "description": "Foreign key \"email_connection_id\" → email_connections.id has no index. This causes slow JOINs.",
+        "location": "Table: conversations",
+        "recommendation": "Add index: @@index([email_connection_id]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: conversations.chatwoot_connection_id",
+        "description": "Foreign key \"chatwoot_connection_id\" → chatwoot_connections.id has no index. This causes slow JOINs.",
+        "location": "Table: conversations",
+        "recommendation": "Add index: @@index([chatwoot_connection_id]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: messages.sent_by",
+        "description": "Foreign key \"sent_by\" → users.id has no index. This causes slow JOINs.",
+        "location": "Table: messages",
+        "recommendation": "Add index: @@index([sent_by]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: email_connections.user_id",
+        "description": "Foreign key \"user_id\" → users.id has no index. This causes slow JOINs.",
+        "location": "Table: email_connections",
+        "recommendation": "Add index: @@index([user_id]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: sequence_emails.step_id",
+        "description": "Foreign key \"step_id\" → sequence_steps.id has no index. This causes slow JOINs.",
+        "location": "Table: sequence_emails",
+        "recommendation": "Add index: @@index([step_id]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: quote_templates.created_by",
+        "description": "Foreign key \"created_by\" → users.id has no index. This causes slow JOINs.",
+        "location": "Table: quote_templates",
+        "recommendation": "Add index: @@index([created_by]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: crm_custom_field_definitions.created_by",
+        "description": "Foreign key \"created_by\" → users.id has no index. This causes slow JOINs.",
+        "location": "Table: crm_custom_field_definitions",
+        "recommendation": "Add index: @@index([created_by]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: meeting_types.product_id",
+        "description": "Foreign key \"product_id\" → products.id has no index. This causes slow JOINs.",
+        "location": "Table: meeting_types",
+        "recommendation": "Add index: @@index([product_id]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: pipeline_field_definitions.created_by",
+        "description": "Foreign key \"created_by\" → users.id has no index. This causes slow JOINs.",
+        "location": "Table: pipeline_field_definitions",
+        "recommendation": "Add index: @@index([created_by]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: invoices.deal_id",
+        "description": "Foreign key \"deal_id\" → deals.id has no index. This causes slow JOINs.",
+        "location": "Table: invoices",
+        "recommendation": "Add index: @@index([deal_id]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: invoices.promotion_id",
+        "description": "Foreign key \"promotion_id\" → promotions.id has no index. This causes slow JOINs.",
+        "location": "Table: invoices",
+        "recommendation": "Add index: @@index([promotion_id]) in schema.prisma"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing FK index: invoices.template_id",
+        "description": "Foreign key \"template_id\" → quote_templates.id has no index. This causes slow JOINs.",
+        "location": "Table: invoices",
+        "recommendation": "Add index: @@index([template_id]) in schema.prisma"
+      }
+    ],
+    "medium": [
+      {
+        "category": "Orphan Table",
+        "title": "Orphan table: user_notification_preferences",
+        "description": "Table \"user_notification_preferences\" exists in database but not in Prisma schema.",
+        "location": "Database",
+        "recommendation": "Add model to schema or drop table if unused"
+      },
+      {
+        "category": "Orphan Table",
+        "title": "Orphan table: tenant_users",
+        "description": "Table \"tenant_users\" exists in database but not in Prisma schema.",
+        "location": "Database",
+        "recommendation": "Add model to schema or drop table if unused"
+      },
+      {
+        "category": "Orphan Table",
+        "title": "Orphan table: roles",
+        "description": "Table \"roles\" exists in database but not in Prisma schema.",
+        "location": "Database",
+        "recommendation": "Add model to schema or drop table if unused"
+      },
+      {
+        "category": "Orphan Table",
+        "title": "Orphan table: bookings",
+        "description": "Table \"bookings\" exists in database but not in Prisma schema.",
+        "location": "Database",
+        "recommendation": "Add model to schema or drop table if unused"
+      },
+      {
+        "category": "Orphan Table",
+        "title": "Orphan table: companies",
+        "description": "Table \"companies\" exists in database but not in Prisma schema.",
+        "location": "Database",
+        "recommendation": "Add model to schema or drop table if unused"
+      },
+      {
+        "category": "Orphan Table",
+        "title": "Orphan table: sequences",
+        "description": "Table \"sequences\" exists in database but not in Prisma schema.",
+        "location": "Database",
+        "recommendation": "Add model to schema or drop table if unused"
+      },
+      {
+        "category": "Orphan Table",
+        "title": "Orphan table: user_availability",
+        "description": "Table \"user_availability\" exists in database but not in Prisma schema.",
+        "location": "Database",
+        "recommendation": "Add model to schema or drop table if unused"
+      },
+      {
+        "category": "Orphan Table",
+        "title": "Orphan table: custom_fields",
+        "description": "Table \"custom_fields\" exists in database but not in Prisma schema.",
+        "location": "Database",
+        "recommendation": "Add model to schema or drop table if unused"
+      },
+      {
+        "category": "Orphan Table",
+        "title": "Orphan table: custom_records",
+        "description": "Table \"custom_records\" exists in database but not in Prisma schema.",
+        "location": "Database",
+        "recommendation": "Add model to schema or drop table if unused"
+      },
+      {
+        "category": "Orphan Table",
+        "title": "Orphan table: custom_views",
+        "description": "Table \"custom_views\" exists in database but not in Prisma schema.",
+        "location": "Database",
+        "recommendation": "Add model to schema or drop table if unused"
+      },
+      {
+        "category": "Orphan Table",
+        "title": "Orphan table: users",
+        "description": "Table \"users\" exists in database but not in Prisma schema.",
+        "location": "Database",
+        "recommendation": "Add model to schema or drop table if unused"
+      },
+      {
+        "category": "Orphan Table",
+        "title": "Orphan table: tenants",
+        "description": "Table \"tenants\" exists in database but not in Prisma schema.",
+        "location": "Database",
+        "recommendation": "Add model to schema or drop table if unused"
+      },
+      {
+        "category": "Orphan Table",
+        "title": "Orphan table: products",
+        "description": "Table \"products\" exists in database but not in Prisma schema.",
+        "location": "Database",
+        "recommendation": "Add model to schema or drop table if unused"
+      },
+      {
+        "category": "Orphan Table",
+        "title": "Orphan table: product_variables",
+        "description": "Table \"product_variables\" exists in database but not in Prisma schema.",
+        "location": "Database",
+        "recommendation": "Add model to schema or drop table if unused"
+      },
+      {
+        "category": "Orphan Table",
+        "title": "Orphan table: quote_templates",
+        "description": "Table \"quote_templates\" exists in database but not in Prisma schema.",
+        "location": "Database",
+        "recommendation": "Add model to schema or drop table if unused"
+      },
+      {
+        "category": "Orphan Table",
+        "title": "Orphan table: deals",
+        "description": "Table \"deals\" exists in database but not in Prisma schema.",
+        "location": "Database",
+        "recommendation": "Add model to schema or drop table if unused"
+      },
+      {
+        "category": "Orphan Table",
+        "title": "Orphan table: contact_groups",
+        "description": "Table \"contact_groups\" exists in database but not in Prisma schema.",
+        "location": "Database",
+        "recommendation": "Add model to schema or drop table if unused"
+      },
+      {
+        "category": "Orphan Table",
+        "title": "Orphan table: contacts",
+        "description": "Table \"contacts\" exists in database but not in Prisma schema.",
+        "location": "Database",
+        "recommendation": "Add model to schema or drop table if unused"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing composite index: deals",
+        "description": "Pattern: tenant_id + created_at. Recent deals by tenant.",
+        "location": "Table: deals",
+        "recommendation": "Add: @@index([tenant_id, created_at])"
+      },
+      {
+        "category": "Missing Index",
+        "title": "Missing composite index: messages",
+        "description": "Pattern: conversation_id + created_at. Message history.",
+        "location": "Table: messages",
+        "recommendation": "Add: @@index([conversation_id, created_at])"
+      }
+    ],
+    "low": []
+  },
+  "stats": {
+    "modelsChecked": 78,
+    "tablesInDb": 73,
+    "enumsInDb": 58,
+    "indexesChecked": 131
+  }
+}

@@ -1,0 +1,131 @@
+version: 2
+
+updates:
+  # Frontend dependencies
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Africa/Johannesburg
+    open-pull-requests-limit: 5
+    reviewers:
+      - joecronje
+    labels:
+      - dependencies
+      - frontend
+    commit-message:
+      prefix: "deps(frontend):"
+    groups:
+      # Group React ecosystem updates together
+      react:
+        patterns:
+          - "react"
+          - "react-*"
+          - "@types/react*"
+      # Group testing tools
+      testing:
+        patterns:
+          - "vitest*"
+          - "@vitest/*"
+          - "@testing-library/*"
+      # Group linting/formatting
+      code-quality:
+        patterns:
+          - "eslint*"
+          - "prettier*"
+          - "typescript*"
+    ignore:
+      # Ignore major version updates for core framework (review manually)
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major"]
+
+  # Backend dependencies
+  - package-ecosystem: npm
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Africa/Johannesburg
+    open-pull-requests-limit: 5
+    reviewers:
+      - joecronje
+    labels:
+      - dependencies
+      - backend
+    commit-message:
+      prefix: "deps(backend):"
+    groups:
+      # Group Prisma updates
+      prisma:
+        patterns:
+          - "prisma"
+          - "@prisma/*"
+      # Group Fastify ecosystem
+      fastify:
+        patterns:
+          - "fastify"
+          - "@fastify/*"
+      # Group observability tools
+      observability:
+        patterns:
+          - "@opentelemetry/*"
+          - "@sentry/*"
+          - "pino*"
+          - "prom-client"
+      # Group testing tools
+      testing:
+        patterns:
+          - "vitest*"
+          - "@vitest/*"
+          - "@testcontainers/*"
+    ignore:
+      # Be cautious with Prisma major updates
+      - dependency-name: "prisma"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@prisma/client"
+        update-types: ["version-update:semver-major"]
+
+  # Mobile app dependencies
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Africa/Johannesburg
+    open-pull-requests-limit: 3
+    reviewers:
+      - joecronje
+    labels:
+      - dependencies
+      - mobile
+    commit-message:
+      prefix: "deps(mobile):"
+    groups:
+      expo:
+        patterns:
+          - "expo"
+          - "expo-*"
+          - "@expo/*"
+
+  # GitHub Actions
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Africa/Johannesburg
+    open-pull-requests-limit: 3
+    reviewers:
+      - joecronje
+    labels:
+      - dependencies
+      - ci
+    commit-message:
+      prefix: "ci(deps):"

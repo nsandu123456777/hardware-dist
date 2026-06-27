@@ -1,0 +1,50 @@
+{
+  "displayName": "Zorah CRM - Service Health",
+  "gridLayout": {
+    "columns": "2",
+    "widgets": [
+      {
+        "title": "Request Rate (by tenant)",
+        "xyChart": {
+          "dataSets": [{
+            "timeSeriesQuery": {
+              "prometheusQuery": "topk(10, sum(rate(zorah_crm_http_requests_total[5m])) by (tenant_id))"
+            }
+          }]
+        }
+      },
+      {
+        "title": "Error Rate (5xx %)",
+        "xyChart": {
+          "dataSets": [{
+            "timeSeriesQuery": {
+              "prometheusQuery": "100 * sum(rate(zorah_crm_http_requests_total{status_code=~\"5..\"}[5m])) / sum(rate(zorah_crm_http_requests_total[5m]))"
+            }
+          }],
+          "thresholds": [{"value": 1, "color": "RED", "label": "SLO threshold (1%)"}]
+        }
+      },
+      {
+        "title": "Request Latency (p50/p95/p99)",
+        "xyChart": {
+          "dataSets": [
+            {"timeSeriesQuery": {"prometheusQuery": "histogram_quantile(0.50, sum(rate(zorah_crm_http_request_duration_seconds_bucket[5m])) by (le))"}, "legendTemplate": "p50"},
+            {"timeSeriesQuery": {"prometheusQuery": "histogram_quantile(0.95, sum(rate(zorah_crm_http_request_duration_seconds_bucket[5m])) by (le))"}, "legendTemplate": "p95"},
+            {"timeSeriesQuery": {"prometheusQuery": "histogram_quantile(0.99, sum(rate(zorah_crm_http_request_duration_seconds_bucket[5m])) by (le))"}, "legendTemplate": "p99"}
+          ],
+          "thresholds": [{"value": 0.5, "color": "YELLOW", "label": "SLO target (500ms)"}]
+        }
+      },
+      {
+        "title": "WebSocket Connections (by tenant)",
+        "xyChart": {
+          "dataSets": [{
+            "timeSeriesQuery": {
+              "prometheusQuery": "sum(zorah_crm_websocket_connections_active) by (tenant_id)"
+            }
+          }]
+        }
+      }
+    ]
+  }
+}

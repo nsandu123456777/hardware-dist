@@ -1,0 +1,5 @@
+export { VehicleService } from './vehicle.service.js'
+export { VehicleController } from './vehicle.controller.js'
+export { default as vehicleRoutes } from './vehicle.routes.js'
+export * from './vehicle.schema.js'
+export * from './vehicle.types.js'

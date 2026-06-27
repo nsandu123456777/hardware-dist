@@ -1,0 +1,103 @@
+# SLO: 99.9% availability (0.1% error budget over 28 days)
+# Alert when burn rate indicates budget exhaustion in 3 days
+
+alerts:
+  - name: "HighErrorBudgetBurnRate"
+    description: "Error rate is consuming error budget faster than sustainable (burn rate >2x)"
+    condition:
+      prometheusQuery: |
+        (
+          sum(rate(zorah_crm_http_requests_total{status_code=~"5.."}[1h]))
+          /
+          sum(rate(zorah_crm_http_requests_total[1h]))
+        ) > 0.01
+        AND
+        (
+          sum(rate(zorah_crm_http_requests_total{status_code=~"5.."}[1h]))
+          /
+          sum(rate(zorah_crm_http_requests_total[1h]))
+        ) / 0.001 > 2
+      duration: 5m
+    severity: critical
+    notificationChannels: [slack-incidents, pagerduty]
+
+  - name: "ElevatedErrorRate"
+    description: "Error rate above normal threshold (warning level)"
+    condition:
+      prometheusQuery: |
+        (
+          sum(rate(zorah_crm_http_requests_total{status_code=~"5.."}[15m]))
+          /
+          sum(rate(zorah_crm_http_requests_total[15m]))
+        ) > 0.005
+      duration: 15m
+    severity: warning
+    notificationChannels: [slack-engineering]
+
+  - name: "HighP99Latency"
+    description: "99th percentile latency exceeds SLO threshold (500ms)"
+    condition:
+      prometheusQuery: |
+        histogram_quantile(0.99,
+          sum(rate(zorah_crm_http_request_duration_seconds_bucket[10m])) by (le)
+        ) > 0.5
+      duration: 10m
+    severity: warning
+    notificationChannels: [slack-engineering]
+
+  - name: "CriticalP99Latency"
+    description: "P99 latency critical (>1s) with elevated error rate"
+    condition:
+      prometheusQuery: |
+        histogram_quantile(0.99,
+          sum(rate(zorah_crm_http_request_duration_seconds_bucket[5m])) by (le)
+        ) > 1
+        AND
+        (
+          sum(rate(zorah_crm_http_requests_total{status_code=~"5.."}[5m]))
+          /
+          sum(rate(zorah_crm_http_requests_total[5m]))
+        ) > 0.005
+      duration: 5m
+    severity: critical
+    notificationChannels: [slack-incidents, pagerduty]
+
+  - name: "EventLoopLag"
+    description: "Node.js event loop experiencing significant lag (>100ms)"
+    condition:
+      prometheusQuery: |
+        zorah_crm_nodejs_eventloop_lag_seconds > 0.1
+      duration: 10m
+    severity: warning
+    notificationChannels: [slack-engineering]
+
+  - name: "MemoryPressure"
+    description: "Container memory usage approaching limit (>90%)"
+    condition:
+      prometheusQuery: |
+        zorah_crm_nodejs_heap_size_used_bytes / zorah_crm_nodejs_heap_size_total_bytes > 0.9
+      duration: 5m
+    severity: critical
+    notificationChannels: [slack-incidents, pagerduty]
+
+  - name: "NoisyNeighborDetection"
+    description: "Single tenant consuming >50% of total requests"
+    condition:
+      prometheusQuery: |
+        (
+          max(sum(rate(zorah_crm_http_requests_total[15m])) by (tenant_id))
+          /
+          sum(rate(zorah_crm_http_requests_total[15m]))
+        ) > 0.5
+      duration: 15m
+    severity: warning
+    notificationChannels: [slack-engineering]
+
+  - name: "DatabaseHealthFailing"
+    description: "Database health check failing"
+    condition:
+      prometheusQuery: |
+        zorah_crm_health_status{check="database"} == 0
+      duration: 1m
+    severity: critical
+    notificationChannels: [slack-incidents, pagerduty]
