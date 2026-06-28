@@ -22,16 +22,16 @@ export function PartCard({ part }: PartCardProps): React.ReactElement {
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <div className="h-8 w-8 bg-muted rounded flex items-center justify-center shrink-0">
             <Package className="h-4 w-4 text-muted-foreground" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-mono text-muted-foreground truncate">{part.partNumber}</p>
-            <h3 className="text-sm font-medium truncate">{part.partName}</h3>
+            <h3 className="text-sm font-medium truncate" title={part.partName}>{part.partName}</h3>
           </div>
         </div>
-        <PartStatusBadge partId={part.id} status={part.status} />
+        <PartStatusBadge partId={part.id} status={part.status} className="shrink-0" />
       </div>
 
       {/* Brand & Model */}
