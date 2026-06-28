@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Send, PackageCheck, Sparkles, Factory } from 'lucide-react'
+import { Send, PackageCheck, Sparkles, Factory, PackagePlus, Truck } from 'lucide-react'
 import { PageContainer } from '@/components/layout'
 import { PageTitle } from '@/components/ui/page-title'
 import { Card, CardContent } from '@/components/ui/card'
@@ -12,120 +13,100 @@ import { cn } from '@/utils/cn'
 import { usePurchaseOrders, useSuppliers, useSendPO, useReceivePO } from '@/hooks/api/useLifecycle'
 
 const PO_COLOR: Record<string, string> = {
-  DRAFT: 'bg-gray-500/15 text-gray-500',
-  SUBMITTED: 'bg-blue-500/15 text-blue-500',
-  CONFIRMED: 'bg-violet-500/15 text-violet-500',
-  PARTIALLY_RECEIVED: 'bg-amber-500/15 text-amber-500',
-  RECEIVED: 'bg-emerald-500/15 text-emerald-500',
+  DRAFT: 'bg-gray-500/15 text-gray-500', SUBMITTED: 'bg-blue-500/15 text-blue-500', CONFIRMED: 'bg-violet-500/15 text-violet-500',
+  PARTIALLY_RECEIVED: 'bg-amber-500/15 text-amber-500', RECEIVED: 'bg-emerald-500/15 text-emerald-500',
 }
 const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString('en-ZA', { day: '2-digit', month: 'short' }) : '—')
 
-function PoRow({ po, onSend, onReceive, busy }: any) {
+function PoRow({ po, action }: { po: any; action?: React.ReactNode }) {
   return (
-    <div className="rounded-lg border bg-card p-3">
-      <div className="flex items-center justify-between">
-        <Link to={`/procurement/po/${po.id}`} className="text-sm font-semibold hover:text-primary">{po.poNumber}</Link>
-        <Badge className={cn('text-[10px]', PO_COLOR[po.status])}>{po.status.replace(/_/g, ' ')}</Badge>
-      </div>
-      <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
-        <span>{po.supplier}</span>
-        <span className="tabular-nums">{formatCurrency(po.totalAmount)}</span>
-      </div>
-      <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
-        <span>{po.lineCount} line{po.lineCount !== 1 ? 's' : ''} · ETA {fmtDate(po.expectedAt)}</span>
-        {po.isAutoDraft && <Badge className="border-primary/30 bg-primary/10 text-[10px] text-primary"><Sparkles className="mr-1 h-3 w-3" />auto</Badge>}
-      </div>
-      <div className="mt-2 flex gap-2">
-        {po.status === 'DRAFT' && <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy} onClick={() => onSend(po.id)}><Send className="mr-1 h-3 w-3" />Send</Button>}
-        {['SUBMITTED', 'CONFIRMED', 'PARTIALLY_RECEIVED'].includes(po.status) && <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy} onClick={() => onReceive(po.id)}><PackageCheck className="mr-1 h-3 w-3" />Receive</Button>}
-      </div>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-3 last:border-0">
+      <Link to={`/procurement/po/${po.id}`} className="w-28 shrink-0 font-medium hover:text-primary">{po.poNumber}</Link>
+      <span className="flex w-40 shrink-0 items-center gap-1.5 text-sm text-muted-foreground"><Factory className="h-3.5 w-3.5" />{po.supplier}</span>
+      <span className="hidden w-24 shrink-0 text-sm text-muted-foreground sm:block">{po.lineCount} line{po.lineCount !== 1 ? 's' : ''}</span>
+      <span className="hidden w-28 shrink-0 text-sm text-muted-foreground md:block">ETA {fmtDate(po.expectedAt)}</span>
+      {po.isAutoDraft && <Badge className="border-primary/30 bg-primary/10 text-[10px] text-primary"><Sparkles className="mr-1 h-3 w-3" />auto</Badge>}
+      <span className="ml-auto w-28 text-right text-sm font-medium tabular-nums">{formatCurrency(po.totalAmount)}</span>
+      <div className="w-32 shrink-0 text-right">{action}</div>
     </div>
   )
 }
 
+function PipelineSection({ title, hint, items, action }: { title: string; hint?: string; items: any[]; action?: (po: any) => React.ReactNode }) {
+  return (
+    <Card>
+      <div className="flex items-center justify-between border-b px-4 py-3">
+        <div><h3 className="text-sm font-semibold">{title}</h3>{hint && <p className="text-xs text-muted-foreground">{hint}</p>}</div>
+        <Badge variant="secondary">{items.length}</Badge>
+      </div>
+      {items.length === 0 ? <p className="px-4 py-6 text-center text-sm text-muted-foreground">Nothing here.</p> : <div>{items.map((po) => <PoRow key={po.id} po={po} action={action?.(po)} />)}</div>}
+    </Card>
+  )
+}
+
 export default function Procurement() {
+  const [tab, setTab] = useState<'pos' | 'suppliers'>('pos')
   const { data: pos, isLoading } = usePurchaseOrders()
   const { data: suppliers } = useSuppliers()
   const send = useSendPO()
   const receive = useReceivePO()
 
   const drafts = (pos ?? []).filter((p: any) => p.status === 'DRAFT')
-  const active = (pos ?? []).filter((p: any) => ['SUBMITTED', 'CONFIRMED', 'PARTIALLY_RECEIVED'].includes(p.status))
-  const received = (pos ?? []).filter((p: any) => p.status === 'RECEIVED').slice(0, 6)
+  const inTransit = (pos ?? []).filter((p: any) => ['SUBMITTED', 'CONFIRMED', 'PARTIALLY_RECEIVED'].includes(p.status))
+  const received = (pos ?? []).filter((p: any) => p.status === 'RECEIVED').slice(0, 8)
+  const busy = send.isPending || receive.isPending
 
   const onSend = async (id: string) => { await send.mutateAsync({ id }); toast.success('PO sent to supplier') }
   const onReceive = async (id: string) => {
     const res: any = await receive.mutateAsync({ id })
-    if (res?.progressedOrder) toast.success(`Received — order ${res.progressedOrder.orderNumber} progressed to ${res.progressedOrder.status.replace(/_/g, ' ')}`)
-    else toast.success('PO received — stock updated')
+    toast.success('PO received — stock updated', { description: res?.progressedOrder ? `Order ${res.progressedOrder.orderNumber} progressed.` : undefined })
   }
-  const busy = send.isPending || receive.isPending
 
   return (
-    <PageContainer variant="wide">
-      <PageTitle
-        title="Procurement"
-        description="Replenishment & supplier purchase orders"
-        actions={<Button variant="outline" size="sm" asChild><Link to="/procurement/receiving"><PackageCheck className="mr-1.5 h-3.5 w-3.5" />Receiving</Link></Button>}
-      />
+    <PageContainer>
+      <PageTitle title="Procurement" description="Purchase orders & supplier replenishment" />
+      <div className="mb-4 inline-flex rounded-lg border p-0.5 text-sm">
+        {(['pos', 'suppliers'] as const).map((t) => (
+          <button key={t} onClick={() => setTab(t)} className={cn('rounded-md px-3 py-1.5', tab === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
+            {t === 'pos' ? 'Purchase Orders' : 'Suppliers'}
+          </button>
+        ))}
+      </div>
+
       {isLoading ? (
         <Skeleton className="h-64" />
+      ) : tab === 'pos' ? (
+        <div className="space-y-4">
+          <PipelineSection title="Drafts — ready to send" hint="Auto-raised from order shortfalls or the reorder workspace" items={drafts}
+            action={(po) => <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy} onClick={() => onSend(po.id)}><Send className="mr-1 h-3 w-3" />Send</Button>} />
+          <PipelineSection title="In transit — awaiting delivery" hint="Sent to the supplier; receive when goods arrive" items={inTransit}
+            action={(po) => <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy} onClick={() => onReceive(po.id)}><PackageCheck className="mr-1 h-3 w-3" />Receive</Button>} />
+          <PipelineSection title="Recently received" items={received} />
+        </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {/* Drafts */}
-          <div className="lg:col-span-3">
-            <h3 className="mb-2 text-sm font-semibold">Draft suggestions <Badge variant="secondary" className="ml-1">{drafts.length}</Badge></h3>
-            <div className="flex flex-col gap-2">
-              {drafts.map((po: any) => <PoRow key={po.id} po={po} onSend={onSend} onReceive={onReceive} busy={busy} />)}
-              {drafts.length === 0 && <p className="text-xs text-muted-foreground">No drafts awaiting send.</p>}
-            </div>
-          </div>
-          {/* Active POs */}
-          <div className="lg:col-span-6">
-            <h3 className="mb-2 text-sm font-semibold">In flight <Badge variant="secondary" className="ml-1">{active.length}</Badge></h3>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {active.map((po: any) => <PoRow key={po.id} po={po} onSend={onSend} onReceive={onReceive} busy={busy} />)}
-            </div>
-            {received.length > 0 && (
-              <>
-                <h3 className="mb-2 mt-4 text-sm font-semibold text-muted-foreground">Recently received</h3>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {received.map((po: any) => <PoRow key={po.id} po={po} onSend={onSend} onReceive={onReceive} busy={busy} />)}
-                </div>
-              </>
-            )}
-          </div>
-          {/* Scorecards */}
-          <div className="lg:col-span-3">
-            <h3 className="mb-2 text-sm font-semibold">Supplier scorecards</h3>
-            <div className="flex flex-col gap-2">
-              {(suppliers ?? []).map((s: any) => {
-                const ot = s.onTimePct ?? 0
-                const good = ot >= (s.onTimeTarget ?? 95)
-                return (
-                  <Link key={s.id} to={`/suppliers/${s.id}`}>
-                    <Card className="transition-colors hover:border-primary/50">
-                      <CardContent className="pt-4">
-                        <div className="flex items-center justify-between">
-                          <span className="flex items-center gap-1.5 text-sm font-medium"><Factory className="h-3.5 w-3.5 text-muted-foreground" />{s.name}</span>
-                          <span className="text-xs text-muted-foreground">{s.currency}</span>
-                        </div>
-                        <div className="mt-2 flex items-baseline justify-between">
-                          <span className="text-xs text-muted-foreground">On-time</span>
-                          <span className={cn('text-lg font-semibold tabular-nums', good ? 'text-emerald-500' : 'text-amber-500')}>{s.onTimePct ?? '—'}%</span>
-                        </div>
-                        <div className="mt-1 h-1.5 rounded-full bg-muted"><div className={cn('h-1.5 rounded-full', good ? 'bg-emerald-500' : 'bg-amber-500')} style={{ width: `${ot}%` }} /></div>
-                        <div className="mt-2 flex justify-between text-[11px] text-muted-foreground">
-                          <span>Avg lead {s.avgLeadDays ?? '—'}d</span>
-                          <span>{s.openPoCount} open · {s.receivedCount} done</span>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </Link>
-                )
-              })}
-            </div>
-          </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-2">
+          {(suppliers ?? []).map((s: any) => {
+            const ot = s.onTimePct ?? 0
+            const good = ot >= (s.onTimeTarget ?? 95)
+            return (
+              <Link key={s.id} to={`/suppliers/${s.id}`}>
+                <Card className="h-full transition-colors hover:border-primary/50">
+                  <CardContent className="pt-5">
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-2 font-medium"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><Factory className="h-4 w-4" /></span>{s.name}</span>
+                      <Badge variant="secondary" className="text-xs">{s.currency}</Badge>
+                    </div>
+                    <div className="mt-3 flex items-baseline justify-between"><span className="text-xs text-muted-foreground">On-time delivery</span><span className={cn('text-xl font-semibold tabular-nums', good ? 'text-emerald-500' : 'text-amber-500')}>{s.onTimePct ?? '—'}%</span></div>
+                    <div className="mt-1 h-1.5 rounded-full bg-muted"><div className={cn('h-1.5 rounded-full', good ? 'bg-emerald-500' : 'bg-amber-500')} style={{ width: `${ot}%` }} /></div>
+                    <div className="mt-3 flex justify-between text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1"><Truck className="h-3 w-3" />Avg lead {s.avgLeadDays ?? '—'}d</span>
+                      <span className="flex items-center gap-1"><PackagePlus className="h-3 w-3" />{s.openPoCount} open · {s.receivedCount} done</span>
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
+            )
+          })}
         </div>
       )}
     </PageContainer>

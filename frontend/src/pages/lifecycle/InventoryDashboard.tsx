@@ -1,14 +1,14 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { Boxes, Lock, Truck, AlertTriangle, Wallet, Layers, Sparkles } from 'lucide-react'
+import { Boxes, Lock, Truck, Wallet, AlertTriangle, ArrowRight } from 'lucide-react'
 import { PageContainer } from '@/components/layout'
 import { PageTitle } from '@/components/ui/page-title'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { api } from '@/lib/api'
+import { useParts } from '@/hooks/api/useParts'
 import { useStockHealth, useStockMovements } from '@/hooks/api/useLifecycle'
 import { formatCurrency } from '@/lib/currency'
 import { cn } from '@/utils/cn'
@@ -17,99 +17,109 @@ const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString('en-Z
 
 function Tile({ icon: Icon, label, value, tone }: { icon: any; label: string; value: string; tone?: string }) {
   return (
-    <Card>
-      <CardContent className="pt-5">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
-          <Icon className={cn('h-4 w-4', tone ?? 'text-primary')} />
-        </div>
-        <div className="mt-1.5 text-xl font-semibold tabular-nums">{value}</div>
-      </CardContent>
-    </Card>
+    <Card><CardContent className="pt-5">
+      <div className="flex items-center justify-between"><span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</span><Icon className={cn('h-4 w-4', tone ?? 'text-primary')} /></div>
+      <div className="mt-1.5 text-xl font-semibold tabular-nums">{value}</div>
+    </CardContent></Card>
   )
 }
 
+function stockStatus(available: number, minStock: number) {
+  if (available <= 0) return { label: 'Out of stock', tone: 'bg-red-500/15 text-red-500' }
+  if (minStock > 0 && available <= minStock) return { label: 'Low', tone: 'bg-amber-500/15 text-amber-500' }
+  return { label: 'In stock', tone: 'bg-emerald-500/15 text-emerald-500' }
+}
+
 export default function InventoryDashboard() {
+  const [tab, setTab] = useState<'stock' | 'inbound' | 'movements'>('stock')
   const { data: health, isLoading } = useStockHealth()
+  const { data: partsResp } = useParts({ limit: 100 })
   const { data: movements } = useStockMovements()
-  const { data: reorder } = useQuery({
-    queryKey: ['reorder-candidates'],
-    queryFn: async () => (await api.get('/automotive/parts/reorder')).data.data?.parts ?? [],
-  })
+  const parts = (partsResp?.data ?? []) as any[]
+  const inboundUnits = (health?.inbound ?? []).reduce((s: number, b: any) => s + (b.units ?? 0), 0)
 
   return (
-    <PageContainer variant="wide">
+    <PageContainer>
       <PageTitle
         title="Inventory"
-        description="Stock health, replenishment & movement audit"
-        actions={<Button variant="outline" size="sm" asChild><Link to="/inventory/reorder"><Sparkles className="mr-1.5 h-3.5 w-3.5" />Reorder workspace</Link></Button>}
+        description="Stock levels, replenishment & movement history"
+        actions={<Button asChild><Link to="/inventory/reorder"><AlertTriangle className="mr-1.5 h-4 w-4" />Reorder</Link></Button>}
       />
       {isLoading || !health ? (
         <Skeleton className="h-64" />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-6">
+          {/* Health tiles */}
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <Tile icon={Boxes} label="Available" value={`${health.totals.available}`} tone="text-emerald-500" />
             <Tile icon={Lock} label="Allocated" value={`${health.totals.allocated}`} tone="text-blue-500" />
-            <Tile icon={Truck} label="In transit" value={`${health.totals.inTransit}`} tone="text-cyan-500" />
-            <Tile icon={AlertTriangle} label="Below reorder" value={`${health.totals.belowReorder}`} tone="text-amber-500" />
+            <Tile icon={Truck} label="In transit" value={`${health.totals.inTransit || inboundUnits}`} tone="text-cyan-500" />
             <Tile icon={Wallet} label="Stock value" value={formatCurrency(health.totals.stockValue)} />
-            <Tile icon={Layers} label="SKUs" value={`${health.totals.skuCount}`} />
           </div>
 
-          <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {/* Reorder candidates */}
-            <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2 text-base"><AlertTriangle className="h-4 w-4 text-amber-500" /> Reorder candidates</CardTitle></CardHeader>
-              <CardContent>
-                <Table>
-                  <TableHeader><TableRow><TableHead>SKU</TableHead><TableHead>Item</TableHead><TableHead className="text-right">On hand</TableHead><TableHead className="text-right">Reorder pt</TableHead></TableRow></TableHeader>
-                  <TableBody>
-                    {(reorder ?? []).slice(0, 12).map((p: any) => (
+          {/* Reorder callout */}
+          {health.totals.belowReorder > 0 && (
+            <Link to="/inventory/reorder" className="mt-4 flex items-center gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 transition-colors hover:bg-amber-500/10">
+              <AlertTriangle className="h-5 w-5 shrink-0 text-amber-500" />
+              <div className="flex-1"><div className="font-medium text-amber-600 dark:text-amber-400">{health.totals.belowReorder} SKUs are below their reorder point</div><div className="text-xs text-muted-foreground">Review and draft purchase orders to replenish.</div></div>
+              <span className="flex items-center gap-1 text-sm font-medium text-amber-600 dark:text-amber-400">Reorder <ArrowRight className="h-4 w-4" /></span>
+            </Link>
+          )}
+
+          {/* Tabs */}
+          <div className="mb-4 mt-6 inline-flex rounded-lg border p-0.5 text-sm">
+            {(['stock', 'inbound', 'movements'] as const).map((t) => (
+              <button key={t} onClick={() => setTab(t)} className={cn('rounded-md px-3 py-1.5 capitalize', tab === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
+                {t === 'stock' ? 'Stock on hand' : t === 'inbound' ? `Inbound (${health.inbound.length})` : 'Movements'}
+              </button>
+            ))}
+          </div>
+
+          {tab === 'stock' && (
+            <Card><CardContent className="pt-5">
+              <Table>
+                <TableHeader><TableRow><TableHead>SKU</TableHead><TableHead>Item</TableHead><TableHead className="text-right">Available</TableHead><TableHead className="text-right">Allocated</TableHead><TableHead className="text-right">On order</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {parts.map((p) => {
+                    const available = p.quantityAvailable ?? p.quantityOnHand - p.quantityReserved
+                    const st = stockStatus(available, p.minStockLevel)
+                    return (
                       <TableRow key={p.id}>
-                        <TableCell className="font-mono text-xs">{p.partNumber}</TableCell>
-                        <TableCell className="max-w-[14rem] truncate">{p.partName}</TableCell>
-                        <TableCell className="text-right font-medium tabular-nums text-amber-500">{p.quantityOnHand}</TableCell>
-                        <TableCell className="text-right tabular-nums text-muted-foreground">{p.minStockLevel}</TableCell>
+                        <TableCell><Link to={`/parts/${p.id}`} className="font-mono text-xs hover:text-primary">{p.partNumber}</Link></TableCell>
+                        <TableCell className="max-w-[20rem] truncate">{p.partName}</TableCell>
+                        <TableCell className={cn('text-right font-medium tabular-nums', available <= p.minStockLevel && 'text-amber-500')}>{available}</TableCell>
+                        <TableCell className="text-right tabular-nums text-muted-foreground">{p.quantityReserved || '—'}</TableCell>
+                        <TableCell className="text-right tabular-nums text-muted-foreground">{p.quantityOnOrder || '—'}</TableCell>
+                        <TableCell><Badge className={cn('text-[10px]', st.tone)}>{st.label}</Badge></TableCell>
                       </TableRow>
-                    ))}
-                    {(reorder ?? []).length === 0 && <TableRow><TableCell colSpan={4} className="py-6 text-center text-sm text-muted-foreground">All stock above reorder points.</TableCell></TableRow>}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </CardContent></Card>
+          )}
 
-            {/* In-transit timeline */}
-            <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Truck className="h-4 w-4 text-cyan-500" /> Inbound (in transit)</CardTitle></CardHeader>
-              <CardContent>
-                {health.inbound.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Nothing inbound.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {health.inbound.map((b: any, i: number) => (
-                      <div key={i} className="flex items-center justify-between rounded-lg border p-2.5 text-sm">
-                        <div>
-                          <div className="font-medium">{b.poNumber}</div>
-                          <div className="text-xs text-muted-foreground">{b.supplier} · {b.units} units</div>
-                        </div>
-                        <Badge variant="secondary" className="text-xs">ETA {fmtDate(b.expectedAt)}</Badge>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </div>
+          {tab === 'inbound' && (
+            <Card><CardContent className="pt-5">
+              {health.inbound.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Nothing inbound. POs in transit appear here with their ETA.</p> : (
+                <div className="space-y-2">
+                  {health.inbound.map((b: any, i: number) => (
+                    <Link key={i} to="/procurement" className="flex items-center justify-between rounded-lg border p-3 text-sm transition-colors hover:border-primary/50">
+                      <div><div className="font-medium">{b.poNumber}</div><div className="text-xs text-muted-foreground">{b.supplier} · {b.units} units</div></div>
+                      <Badge variant="secondary" className="text-xs">ETA {fmtDate(b.expectedAt)}</Badge>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </CardContent></Card>
+          )}
 
-          {/* Movement audit log */}
-          <Card className="mt-4">
-            <CardHeader><CardTitle className="text-base">Stock movement audit log</CardTitle></CardHeader>
-            <CardContent>
+          {tab === 'movements' && (
+            <Card><CardContent className="pt-5">
               <Table>
                 <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>SKU</TableHead><TableHead>Type</TableHead><TableHead className="text-right">Qty</TableHead><TableHead className="text-right">Balance</TableHead><TableHead>Reference</TableHead></TableRow></TableHeader>
                 <TableBody>
-                  {(movements ?? []).slice(0, 20).map((m: any) => (
+                  {(movements ?? []).slice(0, 25).map((m: any) => (
                     <TableRow key={m.id}>
                       <TableCell className="text-sm text-muted-foreground">{fmtDate(m.at)}</TableCell>
                       <TableCell className="font-mono text-xs">{m.partNumber}</TableCell>
@@ -121,8 +131,8 @@ export default function InventoryDashboard() {
                   ))}
                 </TableBody>
               </Table>
-            </CardContent>
-          </Card>
+            </CardContent></Card>
+          )}
         </>
       )}
     </PageContainer>
