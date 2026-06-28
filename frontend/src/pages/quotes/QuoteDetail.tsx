@@ -19,7 +19,8 @@ import { toast } from 'sonner'
 import { cn } from '@/utils/cn'
 import { PageContainer } from '@/components/layout'
 import { Button } from '@/components/ui/button'
-import { Zap } from 'lucide-react'
+import { Zap, ShoppingCart } from 'lucide-react'
+import { useCreateOrderFromQuote } from '@/hooks/api/useLifecycle'
 import { Badge } from '@/components/ui/badge'
 import {
   Dialog,
@@ -267,6 +268,15 @@ export default function QuoteDetail() {
     })
   }
 
+  // Hardware Distribution (S2/3): accept the quote and spin up a sales order.
+  const createOrder = useCreateOrderFromQuote()
+  const handleAcceptToOrder = async () => {
+    if (!quote) return
+    const order = (await createOrder.mutateAsync({ quoteId: quote.id })) as { id: string; orderNumber: string }
+    toast.success(`Quote accepted — order ${order.orderNumber} created`)
+    navigate(`/orders/${order.id}`)
+  }
+
   // Loading state
   if (isLoading) {
     return (
@@ -356,9 +366,21 @@ export default function QuoteDetail() {
               Quick Actions
             </div>
             <div className="space-y-2">
+              {!quote.invoiceId && (
+                <Button
+                  className="w-full justify-start"
+                  onClick={handleAcceptToOrder}
+                  disabled={createOrder.isPending}
+                >
+                  {createOrder.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  <ShoppingCart className="mr-2 h-4 w-4" />
+                  Accept &amp; create order
+                </Button>
+              )}
               {quote.status === 'draft' && (
                 <Button
                   className="w-full justify-start"
+                  variant="outline"
                   onClick={openSendDialog}
                   disabled={sendQuoteMutation.isPending}
                 >
