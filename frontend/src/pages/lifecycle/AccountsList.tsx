@@ -23,7 +23,6 @@ const STATE_BADGE: Record<AccountState, string> = {
   dormant: 'bg-amber-500/15 text-amber-600',
 }
 const SOURCE_LABEL: Record<string, string> = { cold_rfq: 'Cold RFQ', outbound: 'Outbound', referral: 'Referral' }
-const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString('en-ZA', { day: '2-digit', month: 'short' }) : '—')
 const accountName = (a: AccountRow) => a.tradingName ?? `${a.firstName} ${a.lastName}`
 
 type Tab = 'active' | 'new-business' | 'all' | 'dormant'

@@ -22,10 +22,12 @@ export interface OrderLine {
 }
 export interface OrderDetail extends OrderSummary {
   subtotal: number; taxAmount: number; lineItems: OrderLine[]
-  account: { id: string; name: string; email: string | null } | null
-  sourceQuote: { id: string; quoteNumber: string; status: string } | null
-  invoice: { id: string; invoiceNumber: string; status: string } | null
-  relatedPurchaseOrders: { id: string; poNumber: string; status: string; expectedAt: string | null }[]
+  account: { id: string; name: string; email: string | null; contactName?: string | null; deliveryAddress?: string | null; billingAddress?: string | null } | null
+  sourceRfq: { subject: string; body: string } | null
+  sourceQuote: { id: string; quoteNumber: string; status: string; total: number; version: number; approvalStatus: string | null } | null
+  invoice: { id: string; invoiceNumber: string; status: string; total: number; amountDue: number; glPostedAt: string | null } | null
+  relatedPurchaseOrders: { id: string; poNumber: string; status: string; expectedAt: string | null; supplier?: string; landedCostZar?: number }[]
+  timeline: { label: string; at: string }[]
   courierName: string | null; trackingUrl: string | null; deliveredAt: string | null
 }
 

@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Send, PackageCheck, Sparkles, Factory, PackagePlus, Truck } from 'lucide-react'
 import { PageContainer } from '@/components/layout'
-import { PageTitle } from '@/components/ui/page-title'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,10 +11,6 @@ import { formatCurrency } from '@/lib/currency'
 import { cn } from '@/utils/cn'
 import { usePurchaseOrders, useSuppliers, useSendPO, useReceivePO } from '@/hooks/api/useLifecycle'
 
-const PO_COLOR: Record<string, string> = {
-  DRAFT: 'bg-gray-500/15 text-gray-500', SUBMITTED: 'bg-blue-500/15 text-blue-500', CONFIRMED: 'bg-violet-500/15 text-violet-500',
-  PARTIALLY_RECEIVED: 'bg-amber-500/15 text-amber-500', RECEIVED: 'bg-emerald-500/15 text-emerald-500',
-}
 const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString('en-ZA', { day: '2-digit', month: 'short' }) : '—')
 
 function PoRow({ po, action }: { po: any; action?: React.ReactNode }) {
@@ -64,13 +59,15 @@ export default function Procurement() {
 
   return (
     <PageContainer>
-      <PageTitle title="Procurement" description="Purchase orders & supplier replenishment" />
-      <div className="mb-4 inline-flex rounded-lg border p-0.5 text-sm">
-        {(['pos', 'suppliers'] as const).map((t) => (
-          <button key={t} onClick={() => setTab(t)} className={cn('rounded-md px-3 py-1.5', tab === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
-            {t === 'pos' ? 'Purchase Orders' : 'Suppliers'}
-          </button>
-        ))}
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="inline-flex rounded-lg border p-0.5 text-sm">
+          {(['pos', 'suppliers'] as const).map((t) => (
+            <button key={t} onClick={() => setTab(t)} className={cn('rounded-md px-3 py-1.5', tab === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
+              {t === 'pos' ? 'Purchase Orders' : 'Suppliers'}
+            </button>
+          ))}
+        </div>
+        <p className="ml-auto text-sm text-muted-foreground">Purchase orders &amp; supplier replenishment</p>
       </div>
 
       {isLoading ? (

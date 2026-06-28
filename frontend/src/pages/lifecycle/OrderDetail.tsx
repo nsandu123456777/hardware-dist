@@ -24,7 +24,6 @@ const STATUS_COLOR: Record<string, string> = {
   despatched: 'bg-cyan-500/15 text-cyan-500', delivered: 'bg-emerald-500/15 text-emerald-500', closed: 'bg-emerald-600/15 text-emerald-600',
 }
 const INV_COLOR: Record<string, string> = { paid: 'text-emerald-500', overdue: 'text-red-500', sent: 'text-blue-500' }
-const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString('en-ZA', { day: '2-digit', month: 'short', year: 'numeric' }) : '—')
 const fmtTime = (d?: string | null) => (d ? new Date(d).toLocaleDateString('en-ZA', { day: '2-digit', month: 'short' }) : '—')
 
 function Chip({ href, children, active }: { href: string; children: React.ReactNode; active?: boolean }) {

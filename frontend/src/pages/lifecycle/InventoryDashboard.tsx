@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Boxes, Lock, Truck, Wallet, AlertTriangle, ArrowRight } from 'lucide-react'
 import { PageContainer } from '@/components/layout'
-import { PageTitle } from '@/components/ui/page-title'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -40,11 +39,11 @@ export default function InventoryDashboard() {
 
   return (
     <PageContainer>
-      <PageTitle
-        title="Inventory"
-        description="Stock levels, replenishment & movement history"
-        actions={<Button asChild><Link to="/inventory/reorder"><AlertTriangle className="mr-1.5 h-4 w-4" />Reorder</Link></Button>}
-      />
+      {/* UI discipline: sidebar names the page — compact strip carries action */}
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">Stock levels, replenishment &amp; movement history</p>
+        <Button asChild><Link to="/inventory/reorder"><AlertTriangle className="mr-1.5 h-4 w-4" />Reorder</Link></Button>
+      </div>
       {isLoading || !health ? (
         <Skeleton className="h-64" />
       ) : (

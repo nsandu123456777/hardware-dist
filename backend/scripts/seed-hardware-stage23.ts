@@ -43,6 +43,20 @@ async function main() {
 
   const parts = await prisma.part.findMany({ where: { tenantId } })
   const partByPn: Record<string, (typeof parts)[number]> = Object.fromEntries(parts.map((p) => [p.partNumber, p]))
+  // Remove any prior cold-RFQ lead first (incl. its enquiry conversation) so the
+  // base-account fetch + enrich loop only ever sees the original ISP/Telco
+  // accounts. Keeps reseeds idempotent.
+  const priorLeads = await prisma.contact.findMany({ where: { tenantId, OR: [{ accountSource: 'cold_rfq' }, { email: 'procurement@balwinfibre.co.za' }] }, select: { id: true } })
+  if (priorLeads.length) {
+    const leadIds = priorLeads.map((l) => l.id)
+    const convs = await prisma.conversation.findMany({ where: { tenantId, contactId: { in: leadIds } }, select: { id: true } })
+    if (convs.length) {
+      const convIds = convs.map((c) => c.id)
+      await prisma.message.deleteMany({ where: { conversationId: { in: convIds } } }).catch(() => {})
+      await prisma.conversation.deleteMany({ where: { id: { in: convIds } } }).catch(() => {})
+    }
+    await prisma.contact.deleteMany({ where: { id: { in: leadIds } } }).catch(() => {})
+  }
   const contacts = await prisma.contact.findMany({ where: { tenantId }, orderBy: { createdAt: 'asc' } })
   const suppliers = await prisma.supplier.findMany({ where: { tenantId } })
   const supByCode: Record<string, (typeof suppliers)[number]> = Object.fromEntries(suppliers.map((s) => [s.code ?? '', s]))
@@ -109,7 +123,7 @@ async function main() {
   // ── 1b. New-business accounts (cold RFQ → lead, plus a prospect) ───────────
   // A cold RFQ from an unknown sender auto-creates a lead account with the
   // enquiry attached; it surfaces in the Accounts → New Business tab + Today.
-  await prisma.contact.deleteMany({ where: { tenantId, accountSource: 'cold_rfq' } }).catch(() => {})
+  // (Prior cold lead already removed at the top of main() for idempotency.)
   const coldLead = await prisma.contact.create({
     data: {
       tenantId, firstName: 'Thabo', lastName: 'Maritz', email: 'procurement@balwinfibre.co.za', phone: '+27 11 555 0142',

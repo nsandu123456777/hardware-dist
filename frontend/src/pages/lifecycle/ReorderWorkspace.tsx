@@ -74,7 +74,6 @@ export default function ReorderWorkspace() {
       ) : (
         <div className="space-y-4">
           {groups.map((g) => {
-            const ids = g.items.map((p) => p.id)
             const groupSel = g.items.filter((p) => selected.has(p.id))
             const groupTotal = groupSel.reduce((s, p) => s + estCost(p), 0)
             return (
