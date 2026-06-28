@@ -457,13 +457,15 @@ export async function listAccounts(tenantId: string) {
 export async function accountFeed(tenantId: string, contactId: string) {
   const contact = await prisma.contact.findFirst({ where: { id: contactId, tenantId } })
   if (!contact) throw new NotFoundError('Account not found')
-  const [quotes, orders, invoices, docs, slas] = await Promise.all([
+  const [quotes, orders, invoices, docs, slas, conversations] = await Promise.all([
     prisma.quote.findMany({ where: { tenantId, contactId }, select: { id: true, quoteNumber: true, status: true, total: true, createdAt: true } }),
     prisma.order.findMany({ where: { tenantId, contactId }, select: { id: true, orderNumber: true, status: true, total: true, createdAt: true } }),
-    prisma.invoice.findMany({ where: { tenantId, contactId }, select: { id: true, invoiceNumber: true, status: true, total: true, amountDue: true, issueDate: true, paidAt: true } }),
+    prisma.invoice.findMany({ where: { tenantId, contactId }, select: { id: true, invoiceNumber: true, status: true, total: true, amountDue: true, issueDate: true, paidAt: true, sourceOrderId: true } }),
     prisma.accountDocument.findMany({ where: { tenantId, contactId } }),
     prisma.slaContract.findMany({ where: { tenantId, contactId } }),
+    prisma.conversation.findMany({ where: { tenantId, contactId, status: 'open', channel: 'email' }, select: { id: true, subject: true } }),
   ])
+  const ageDays = (d: Date) => Math.floor((Date.now() - new Date(d).getTime()) / 86400000)
   const events: { type: string; ref: string; entityId?: string; label: string; amount?: number; status?: string; at: Date }[] = []
   for (const q of quotes) events.push({ type: 'quote', ref: q.quoteNumber, entityId: q.id, label: `Quote ${q.quoteNumber}`, amount: num(q.total), status: q.status, at: q.createdAt })
   for (const o of orders) events.push({ type: 'order', ref: o.orderNumber, entityId: o.id, label: `Order ${o.orderNumber}`, amount: num(o.total), status: o.status, at: o.createdAt })
@@ -487,6 +489,23 @@ export async function accountFeed(tenantId: string, contactId: string) {
       billingAddress: contact.billingAddress, deliveryAddress: contact.deliveryAddress,
     },
     summary: { outstanding, lifetimeValue: ltv, winRate, lastActivity: events[0]?.at ?? null, openOrders: orders.filter((o) => !['closed', 'cancelled'].includes(o.status)).length },
+    // Orders tab: real orders + quote-stage (quotes awaiting acceptance)
+    orders: [
+      ...orders.map((o) => ({ id: o.id, kind: 'order' as const, number: o.orderNumber, status: o.status, total: num(o.total), at: o.createdAt })),
+      ...quotes.filter((q) => ['draft', 'sent', 'viewed'].includes(q.status)).map((q) => ({ id: q.id, kind: 'quote' as const, number: q.quoteNumber, status: `quote ${q.status}`, total: num(q.total), at: q.createdAt })),
+    ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()),
+    // Open tab: in-flight commitments grouped
+    open: {
+      rfqsInTriage: conversations.map((c) => ({ id: c.id, subject: c.subject })),
+      quotationsAwaiting: quotes.filter((q) => q.status === 'sent').map((q) => ({ id: q.id, number: q.quoteNumber, total: num(q.total), ageDays: ageDays(q.createdAt) })),
+      ordersInFulfilment: orders.filter((o) => !['closed', 'cancelled'].includes(o.status)).map((o) => ({ id: o.id, number: o.orderNumber, status: o.status, total: num(o.total) })),
+      invoicesOutstanding: invoices.filter((i) => i.status !== 'paid').map((i) => ({ id: i.id, number: i.invoiceNumber, total: num(i.amountDue) || num(i.total), ageDays: ageDays(i.issueDate), sourceOrderId: i.sourceOrderId })),
+      slasActive: slas.filter((s) => s.status === 'active').map((s) => ({ id: s.id, title: s.title, endDate: s.endDate })),
+      totalCommitment:
+        quotes.filter((q) => q.status === 'sent').reduce((s, q) => s + num(q.total), 0) +
+        orders.filter((o) => !['closed', 'cancelled'].includes(o.status)).reduce((s, o) => s + num(o.total), 0) +
+        invoices.filter((i) => i.status !== 'paid').reduce((s, i) => s + (num(i.amountDue) || num(i.total)), 0),
+    },
     documents: docs, slaContracts: slas.map((s) => ({ ...s, annualValue: num(s.annualValue) })), feed: events,
   }
 }
