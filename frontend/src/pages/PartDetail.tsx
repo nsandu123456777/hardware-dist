@@ -35,6 +35,7 @@ import {
 import { PageLoader } from '@/components/ui/page-loader'
 import { DataList, DataListItem } from '@/components/ui/data-list'
 import { usePart, useDeletePart } from '@/hooks/api/useParts'
+import { PartLiveCommitments } from '@/components/parts/PartLiveCommitments'
 import { PartStatusBadge } from '@/components/parts/PartStatusBadge'
 import { EditPartDialog } from '@/components/parts/EditPartDialog'
 import { PART_CLASSIFICATION_LABELS } from '@/types/part'
@@ -431,6 +432,7 @@ export default function PartDetail(): React.ReactElement {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <PartLiveCommitments partId={id!} />
     </PageContainer>
   )
 }

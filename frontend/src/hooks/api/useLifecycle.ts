@@ -105,6 +105,10 @@ export const useStockHealth = () =>
   useQuery({ queryKey: lk.stockHealth, queryFn: () => unwrap<any>(api.get('/lifecycle/stock/health')) })
 export const useStockMovements = (partId?: string) =>
   useQuery({ queryKey: lk.movements(partId), queryFn: () => unwrap<any[]>(api.get('/lifecycle/stock/movements', { params: partId ? { partId } : {} })) })
+export const useDraftReorderPOs = () =>
+  useLifecycleMutation<{ partIds: string[] }>((v) => api.post('/lifecycle/reorder/draft-pos', v).then((r) => r.data.data))
+export const usePartCommitments = (partId: string) =>
+  useQuery({ queryKey: ['lifecycle', 'commitments', partId], queryFn: () => unwrap<any>(api.get(`/lifecycle/parts/${partId}/commitments`)), enabled: !!partId })
 
 // ── Command Centre / Today ──
 export const useCommandCentre = () =>

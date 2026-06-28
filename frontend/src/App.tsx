@@ -63,6 +63,11 @@ const AccountDetail = lazy(() => import('@/pages/lifecycle/AccountDetail'))
 const Invoicing = lazy(() => import('@/pages/lifecycle/Invoicing'))
 const SupplierDetail = lazy(() => import('@/pages/lifecycle/SupplierDetail'))
 const PurchaseOrderDetail = lazy(() => import('@/pages/lifecycle/PurchaseOrderDetail'))
+const ReorderWorkspace = lazy(() => import('@/pages/lifecycle/ReorderWorkspace'))
+const ReceivingWorkspace = lazy(() => import('@/pages/lifecycle/ReceivingWorkspace'))
+const PickingWorkspace = lazy(() => import('@/pages/lifecycle/PickingWorkspace'))
+const QuotationsFollowup = lazy(() => import('@/pages/lifecycle/QuotationsFollowup'))
+const AgedDebtor = lazy(() => import('@/pages/lifecycle/AgedDebtor'))
 const Knowledge = lazy(() => import('@/pages/Knowledge'))
 const KnowledgeDetail = lazy(() => import('@/pages/KnowledgeDetail'))
 const KnowledgeSettings = lazy(() => import('@/pages/KnowledgeSettings'))
@@ -239,11 +244,16 @@ function App() {
                     <Route path="today" element={<Today />} />
                     <Route path="command-centre" element={<CommandCentre />} />
                     <Route path="orders" element={<Orders />} />
+                    <Route path="orders/picking" element={<PickingWorkspace />} />
+                    <Route path="orders/quotations" element={<QuotationsFollowup />} />
+                    <Route path="orders/aged-debtor" element={<AgedDebtor />} />
                     <Route path="orders/:id" element={<OrderDetail />} />
                     <Route path="procurement" element={<Procurement />} />
+                    <Route path="procurement/receiving" element={<ReceivingWorkspace />} />
                     <Route path="procurement/po/:id" element={<PurchaseOrderDetail />} />
                     <Route path="suppliers/:id" element={<SupplierDetail />} />
                     <Route path="inventory" element={<InventoryDashboard />} />
+                    <Route path="inventory/reorder" element={<ReorderWorkspace />} />
                     <Route path="accounts" element={<AccountsList />} />
                     <Route path="accounts/:id" element={<AccountDetail />} />
                     <Route path="invoicing" element={<Invoicing />} />

@@ -572,6 +572,69 @@ export async function commandCentreKpis(tenantId: string) {
   }
 }
 
+// ── REORDER WORKSPACE — draft POs from selected parts ───────────────────────
+
+export async function draftPurchaseOrdersFromParts(tenantId: string, userId: string | undefined, partIds: string[]) {
+  const parts = await prisma.part.findMany({ where: { tenantId, id: { in: partIds } } })
+  const branchId = await tenantBranchId(tenantId)
+  if (!branchId) throw new BadRequestError('No branch configured')
+  const round = (n: number) => Math.round(n * 100) / 100
+  const bySupplier = new Map<string, typeof parts>()
+  for (const p of parts) {
+    if (!p.primarySupplierId) continue
+    if (!bySupplier.has(p.primarySupplierId)) bySupplier.set(p.primarySupplierId, [])
+    bySupplier.get(p.primarySupplierId)!.push(p)
+  }
+  const created: { id: string; poNumber: string; supplier: string; lines: number }[] = []
+  for (const [sid, items] of bySupplier) {
+    const supplier = await prisma.supplier.findUnique({ where: { id: sid } })
+    if (!supplier) continue
+    const poNumber = await nextNumber(tenantId, 'po')
+    let totalUsd = 0
+    const itemData = items.map((p) => {
+      const qty = Math.max(1, p.reorderQuantity ?? Math.max(1, (p.minStockLevel ?? 0) - (p.quantityOnHand - p.quantityReserved)))
+      const costUsd = round(num(p.costPrice) / USD_ZAR)
+      const t = round(costUsd * qty)
+      totalUsd += t
+      return { partId: p.id, quantityOrdered: qty, unitCost: costUsd, totalCost: t }
+    })
+    const po = await prisma.purchaseOrder.create({
+      data: {
+        tenantId, branchId, supplierId: sid, poNumber, status: 'DRAFT', createdBy: userId,
+        currency: supplier.defaultCurrency ?? 'USD', fxRate: USD_ZAR, dutyMultiplier: 1.15,
+        landedCostZar: round(totalUsd * USD_ZAR * 1.15), totalAmount: round(totalUsd * USD_ZAR),
+        expectedAt: new Date(Date.now() + (supplier.defaultLeadTimeDays ?? 7) * 86400000), notes: 'Drafted from Reorder workspace',
+        items: { create: itemData },
+      },
+    })
+    created.push({ id: po.id, poNumber, supplier: supplier.name, lines: itemData.length })
+  }
+  return { createdPurchaseOrders: created }
+}
+
+// ── CATALOG — live commitments for a SKU ────────────────────────────────────
+
+export async function partCommitments(tenantId: string, partId: string) {
+  const part = await prisma.part.findFirst({ where: { id: partId, tenantId } })
+  if (!part) throw new NotFoundError('Part not found')
+  const allocLines = await prisma.orderLineItem.findMany({ where: { partId, quantityAllocated: { gt: 0 }, order: { tenantId } }, include: { order: { select: { id: true, orderNumber: true, status: true } } } })
+  const allocated = allocLines.filter((l) => l.order && !['closed', 'cancelled'].includes(l.order.status)).map((l) => ({ orderId: l.order!.id, orderNumber: l.order!.orderNumber, qty: l.quantityAllocated }))
+  const poItems = await prisma.purchaseOrderItem.findMany({ where: { partId, purchaseOrder: { tenantId } }, include: { purchaseOrder: { select: { id: true, poNumber: true, status: true, expectedAt: true } } } })
+  const inbound = poItems.filter((it) => it.purchaseOrder && ['SUBMITTED', 'CONFIRMED', 'PARTIALLY_RECEIVED'].includes(it.purchaseOrder.status)).map((it) => ({ poId: it.purchaseOrder!.id, poNumber: it.purchaseOrder!.poNumber, qty: it.quantityOrdered - it.quantityReceived, expectedAt: it.purchaseOrder!.expectedAt }))
+  const recentLines = await prisma.orderLineItem.findMany({ where: { partId, order: { tenantId, createdAt: { gte: new Date(Date.now() - 30 * 86400000) } } }, include: { order: { select: { contactId: true } } } })
+  const contactIds = [...new Set(recentLines.map((l) => l.order?.contactId).filter(Boolean))] as string[]
+  const contacts = await prisma.contact.findMany({ where: { id: { in: contactIds } }, select: { id: true, tradingName: true, firstName: true, lastName: true } })
+  const lastReceipt = await prisma.partTransaction.findFirst({ where: { tenantId, partId, transactionType: 'RECEIPT' }, orderBy: { createdAt: 'desc' } })
+  const available = part.quantityOnHand - part.quantityReserved
+  return {
+    available, minStock: part.minStockLevel, isReorderCandidate: part.minStockLevel > 0 && available <= part.minStockLevel, shortBy: Math.max(0, part.minStockLevel - available),
+    allocated, allocatedTotal: allocated.reduce((s, a) => s + a.qty, 0),
+    inbound, inboundTotal: inbound.reduce((s, i) => s + i.qty, 0),
+    soldTo: contacts.map((c) => ({ id: c.id, name: c.tradingName ?? `${c.firstName} ${c.lastName}` })),
+    lastReceivedAt: lastReceipt?.createdAt ?? null,
+  }
+}
+
 // ── TODAY (per-role landing) ────────────────────────────────────────────────
 
 export async function today(tenantId: string) {

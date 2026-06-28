@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
+import { ClipboardList, FileClock, Banknote } from 'lucide-react'
 import { PageContainer } from '@/components/layout'
 import { PageTitle } from '@/components/ui/page-title'
+import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useOrders, type OrderSummary } from '@/hooks/api/useLifecycle'
@@ -23,7 +25,17 @@ export default function Orders() {
 
   return (
     <PageContainer variant="wide">
-      <PageTitle title="Orders" description="Fulfilment pipeline — enquiry to despatch" />
+      <PageTitle
+        title="Orders"
+        description="Fulfilment pipeline — enquiry to despatch"
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" asChild><Link to="/orders/picking"><ClipboardList className="mr-1.5 h-3.5 w-3.5" />Picking &amp; despatch</Link></Button>
+            <Button variant="outline" size="sm" asChild><Link to="/orders/quotations"><FileClock className="mr-1.5 h-3.5 w-3.5" />Quotations</Link></Button>
+            <Button variant="outline" size="sm" asChild><Link to="/orders/aged-debtor"><Banknote className="mr-1.5 h-3.5 w-3.5" />Aged debtor</Link></Button>
+          </div>
+        }
+      />
       {isLoading ? (
         <div className="flex gap-4">
           {COLUMNS.map((c) => (

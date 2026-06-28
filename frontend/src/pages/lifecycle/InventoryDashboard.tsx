@@ -1,7 +1,9 @@
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Boxes, Lock, Truck, AlertTriangle, Wallet, Layers } from 'lucide-react'
+import { Boxes, Lock, Truck, AlertTriangle, Wallet, Layers, Sparkles } from 'lucide-react'
 import { PageContainer } from '@/components/layout'
 import { PageTitle } from '@/components/ui/page-title'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -37,7 +39,11 @@ export default function InventoryDashboard() {
 
   return (
     <PageContainer variant="wide">
-      <PageTitle title="Inventory" description="Stock health, replenishment & movement audit" />
+      <PageTitle
+        title="Inventory"
+        description="Stock health, replenishment & movement audit"
+        actions={<Button variant="outline" size="sm" asChild><Link to="/inventory/reorder"><Sparkles className="mr-1.5 h-3.5 w-3.5" />Reorder workspace</Link></Button>}
+      />
       {isLoading || !health ? (
         <Skeleton className="h-64" />
       ) : (

@@ -92,6 +92,12 @@ export default async function lifecycleRoutes(app: FastifyInstance): Promise<voi
   app.get('/stock/health', { preHandler: read }, async (r, reply) =>
     success(reply, await svc.stockHealth(tid(r)))
   )
+  app.post('/reorder/draft-pos', { preHandler: write }, async (r, reply) =>
+    success(reply, await svc.draftPurchaseOrdersFromParts(tid(r), uid(r), (r.body as { partIds: string[] }).partIds ?? []))
+  )
+  app.get<IdParams>('/parts/:id/commitments', { preHandler: read }, async (r, reply) =>
+    success(reply, await svc.partCommitments(tid(r), r.params.id))
+  )
 
   // ── Command Centre ──
   app.get('/command-centre/kpis', { preHandler: read }, async (r, reply) =>

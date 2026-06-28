@@ -63,7 +63,11 @@ export default function Procurement() {
 
   return (
     <PageContainer variant="wide">
-      <PageTitle title="Procurement" description="Replenishment & supplier purchase orders" />
+      <PageTitle
+        title="Procurement"
+        description="Replenishment & supplier purchase orders"
+        actions={<Button variant="outline" size="sm" asChild><Link to="/procurement/receiving"><PackageCheck className="mr-1.5 h-3.5 w-3.5" />Receiving</Link></Button>}
+      />
       {isLoading ? (
         <Skeleton className="h-64" />
       ) : (
