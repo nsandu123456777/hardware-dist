@@ -446,12 +446,51 @@ export async function getSupplierDetail(tenantId: string, id: string) {
 
 // ── ACCOUNT FEED ──────────────────────────────────────────────────────────────
 
+// Refinement v2: derive an account's state when not explicitly set, so the
+// Accounts tabs (Active / New Business / All / Dormant) always have a value.
+function deriveState(explicit: string | null, hasWonDeal: boolean, lastActivityDays: number | null): 'lead' | 'prospect' | 'active' | 'dormant' {
+  if (explicit === 'lead' || explicit === 'prospect' || explicit === 'active' || explicit === 'dormant') return explicit
+  if (hasWonDeal) return lastActivityDays != null && lastActivityDays > 90 ? 'dormant' : 'active'
+  return 'lead'
+}
+
 export async function listAccounts(tenantId: string) {
-  const contacts = await prisma.contact.findMany({ where: { tenantId, deletedAt: null }, orderBy: { createdAt: 'asc' } })
-  return contacts.map((c) => ({
-    id: c.id, firstName: c.firstName, lastName: c.lastName, tradingName: c.tradingName, email: c.email,
-    jobTitle: c.jobTitle, territory: c.territory, creditTermsDays: c.creditTermsDays, creditLimit: num(c.creditLimit) || null,
-  }))
+  const [contacts, quotes, orders] = await Promise.all([
+    prisma.contact.findMany({ where: { tenantId, deletedAt: null }, orderBy: { createdAt: 'asc' } }),
+    prisma.quote.findMany({ where: { tenantId }, select: { contactId: true, status: true, total: true, createdAt: true } }),
+    prisma.order.findMany({ where: { tenantId }, select: { contactId: true, status: true, total: true, createdAt: true } }),
+  ])
+  const ownerIds = [...new Set(contacts.map((c) => c.ownerId).filter(Boolean))]
+  const owners = await prisma.user.findMany({ where: { id: { in: ownerIds } }, select: { id: true, firstName: true, lastName: true } })
+  const omap = new Map(owners.map((o) => [o.id, `${o.firstName} ${o.lastName}`.trim()]))
+  const days = (d: Date) => Math.floor((Date.now() - new Date(d).getTime()) / 86400000)
+
+  return contacts.map((c) => {
+    const cq = quotes.filter((q) => q.contactId === c.id)
+    const co = orders.filter((o) => o.contactId === c.id)
+    const openQuoteValue = cq.filter((q) => ['draft', 'sent', 'viewed'].includes(q.status)).reduce((s, q) => s + num(q.total), 0)
+    const hasWonDeal = co.length > 0 || cq.some((q) => ['accepted', 'converted'].includes(q.status))
+    const activityDates = [c.lastActivityAt, ...cq.map((q) => q.createdAt), ...co.map((o) => o.createdAt)].filter(Boolean) as Date[]
+    const lastActivity = activityDates.length ? new Date(Math.max(...activityDates.map((d) => new Date(d).getTime()))) : null
+    const lastActivityDays = lastActivity ? days(lastActivity) : null
+    const state = deriveState(c.accountState, hasWonDeal, lastActivityDays)
+    return {
+      id: c.id, firstName: c.firstName, lastName: c.lastName, tradingName: c.tradingName, email: c.email,
+      jobTitle: c.jobTitle, territory: c.territory, creditTermsDays: c.creditTermsDays, creditLimit: num(c.creditLimit) || null,
+      state, source: c.accountSource ?? null, owner: c.ownerId ? omap.get(c.ownerId) ?? null : null,
+      hasWonDeal, openQuoteValue, daysInPipeline: days(c.createdAt), lastActivity, lastActivityDays,
+      openOrders: co.filter((o) => !['closed', 'cancelled'].includes(o.status)).length,
+    }
+  })
+}
+
+export async function setAccountState(tenantId: string, contactId: string, state: string) {
+  const allowed = ['lead', 'prospect', 'active', 'dormant']
+  if (!allowed.includes(state)) throw new BadRequestError(`Invalid state: ${state}`)
+  const contact = await prisma.contact.findFirst({ where: { id: contactId, tenantId } })
+  if (!contact) throw new NotFoundError('Account not found')
+  await prisma.contact.update({ where: { id: contactId }, data: { accountState: state, lastActivityAt: new Date() } })
+  return { id: contactId, state }
 }
 
 export async function accountFeed(tenantId: string, contactId: string) {
@@ -656,6 +695,9 @@ export async function today(tenantId: string) {
   const reorder = parts.filter((p) => p.minStockLevel > 0 && p.quantityOnHand - p.quantityReserved <= p.minStockLevel).slice(0, 8)
   const days = (d: Date) => Math.floor((Date.now() - new Date(d).getTime()) / 86400000)
 
+  // New-business leads (cold RFQs auto-create lead accounts) — surfaced on Today
+  const leads = await prisma.contact.findMany({ where: { tenantId, deletedAt: null, accountState: 'lead' }, orderBy: { lastActivityAt: 'desc' }, take: 6, select: { id: true, tradingName: true, firstName: true, lastName: true, accountSource: true, lastActivityAt: true } })
+
   return {
     kpis: { quoteTurnaroundDays: kpis.quoteTurnaroundDays, winRatePct: kpis.winRatePct, itemsBelowReorder: kpis.itemsBelowReorder, supplierOnTimePct: kpis.supplierOnTimePct },
     openEnquiries,
@@ -663,5 +705,163 @@ export async function today(tenantId: string) {
     reorderCandidates: reorder.map((p) => ({ id: p.id, partNumber: p.partNumber, partName: p.partName, onHand: p.quantityOnHand - p.quantityReserved, minStock: p.minStockLevel })),
     overdueInvoices: overdue.map((i) => ({ id: i.id, invoiceNumber: i.invoiceNumber, account: i.billingName, total: num(i.total), ageDays: days(i.dueDate), sourceOrderId: i.sourceOrderId })),
     expectedReceipts: expectedReceipts.map((p) => ({ id: p.id, poNumber: p.poNumber, supplier: smap.get(p.supplierId) ?? '—', expectedAt: p.expectedAt })),
+    newBusiness: leads.map((l) => ({ id: l.id, name: l.tradingName ?? `${l.firstName} ${l.lastName}`, source: l.accountSource, ageDays: l.lastActivityAt ? days(l.lastActivityAt) : null })),
+    insights: await getInsights(tenantId),
   }
+}
+
+// ── SERVICE (mocked surface — Stage 4 full workflow) ────────────────────────
+// Contracts are real SlaContract rows; tickets are deterministic mock records
+// referencing real accounts/serials. The full ticket workflow lands in Stage 4.
+
+const TICKET_STAGES = ['Logged', 'Triaged', 'Awaiting part', 'In repair', 'QA', 'Closed']
+
+export async function serviceOverview(tenantId: string) {
+  const [contracts, serials, accounts] = await Promise.all([
+    prisma.slaContract.findMany({ where: { tenantId }, orderBy: { endDate: 'asc' } }),
+    prisma.serial.findMany({ where: { tenantId }, take: 50 }),
+    prisma.contact.findMany({ where: { tenantId, deletedAt: null }, select: { id: true, tradingName: true, firstName: true, lastName: true } }),
+  ])
+  const amap = new Map(accounts.map((a) => [a.id, a.tradingName ?? `${a.firstName} ${a.lastName}`]))
+  const partIds = [...new Set(serials.map((s) => s.partId))]
+  const parts = await prisma.part.findMany({ where: { id: { in: partIds } }, select: { id: true, partNumber: true, partName: true } })
+  const pmap = new Map(parts.map((p) => [p.id, p]))
+  const vumatel = accounts.find((a) => (a.tradingName ?? '').toLowerCase().includes('vumatel'))
+  const heldSerials = serials.filter((s) => s.state === 'held_for_sla' || s.condition === 'refurb').slice(0, 6)
+
+  const days = (d: Date) => Math.floor((new Date(d).getTime() - Date.now()) / 86400000)
+  const tierFor = (annual: number) => (annual >= 100000 ? '4-hour on-site' : annual >= 40000 ? 'Next business day' : 'Best effort 48h')
+
+  const enrichedContracts = contracts.map((c, i) => {
+    const covered = heldSerials.slice(i * 2, i * 2 + 2).map((s) => ({
+      serialNumber: s.serialNumber, partNumber: pmap.get(s.partId)?.partNumber ?? '—', state: s.state,
+    }))
+    return {
+      id: c.id, contractNumber: c.contractNumber, title: c.title, account: amap.get(c.contactId) ?? '—', contactId: c.contactId,
+      status: c.status, startDate: c.startDate, endDate: c.endDate, annualValue: num(c.annualValue),
+      responseTier: tierFor(num(c.annualValue)), renewalInDays: days(c.endDate),
+      coveredSerials: covered.length ? covered : heldSerials.slice(0, 2).map((s) => ({ serialNumber: s.serialNumber, partNumber: pmap.get(s.partId)?.partNumber ?? '—', state: s.state })),
+      replacementObligation: 'Maintain 1 spare per covered platform in held-for-SLA stock',
+    }
+  })
+
+  // Deterministic mock tickets referencing real entities.
+  const refurbSerial = serials.find((s) => s.condition === 'refurb') ?? serials[0]
+  const tickets = [
+    {
+      id: 'TKT-2026-0001', kind: 'Customer RMA', priority: 'High', account: amap.get([...amap.keys()][1] ?? '') ?? 'Sandulela Networks',
+      subject: 'DOA 100G QSFP28 LR4 — replacement under warranty', stageIndex: 2,
+      serialNumber: serials[0]?.serialNumber ?? 'SN-PL-LR4-0001', partNumber: 'PL-QSFP100-LR4',
+      opened: new Date(Date.now() - 3 * 86400000),
+    },
+    {
+      id: 'TKT-2026-0002', kind: 'SLA-driven', priority: 'Critical', account: vumatel ? amap.get(vumatel.id)! : 'Vumatel',
+      subject: 'Catalyst 9300 line-card fault — 4-hour SLA dispatch', stageIndex: 3,
+      serialNumber: serials[1]?.serialNumber ?? 'SN-C9300-0007', partNumber: 'SC-REFURB-C9300',
+      opened: new Date(Date.now() - 1 * 86400000),
+    },
+    {
+      id: 'TKT-2026-0003', kind: 'Internal refurb intake', priority: 'Normal', account: 'Internal — refurb bench',
+      subject: 'Intake & grade returned EOL Cisco for refurb stock', stageIndex: 1,
+      serialNumber: refurbSerial?.serialNumber ?? 'SN-REF-0003', partNumber: 'SC-REFURB-C9300',
+      opened: new Date(Date.now() - 6 * 86400000),
+    },
+  ].map((t) => ({ ...t, stages: TICKET_STAGES, stage: TICKET_STAGES[t.stageIndex] }))
+
+  const renewals = enrichedContracts.filter((c) => c.renewalInDays >= 0 && c.renewalInDays <= 90)
+    .sort((a, b) => a.renewalInDays - b.renewalInDays)
+
+  return { tickets, contracts: enrichedContracts, renewals }
+}
+
+// ── OPERATIONAL INTELLIGENCE (deterministic threshold-vs-baseline) ──────────
+// Computed at page load from seeded history. Surfaced as a "what to do next"
+// rail in Today and the workspaces. Each insight is guarded so a thin data set
+// degrades gracefully rather than throwing.
+
+export type Insight = { id: string; severity: 'info' | 'warn' | 'alert'; title: string; detail: string; href?: string }
+
+export async function getInsights(tenantId: string): Promise<Insight[]> {
+  const out: Insight[] = []
+  const days = (d: Date) => Math.floor((Date.now() - new Date(d).getTime()) / 86400000)
+
+  // 1 — Stale quote vs customer accept baseline. Pick the most actionable
+  // sent quote (oldest still inside a believable follow-up window).
+  const sentQuotes = await prisma.quote.findMany({ where: { tenantId, status: 'sent' }, orderBy: { createdAt: 'asc' }, select: { contactId: true, quoteNumber: true, createdAt: true } })
+  const acceptedQuotes = await prisma.quote.findMany({ where: { tenantId, status: { in: ['accepted', 'converted'] } }, select: { createdAt: true, updatedAt: true } })
+  const computedBaseline = acceptedQuotes.length
+    ? Math.round(acceptedQuotes.reduce((s, q) => s + Math.max(0, (new Date(q.updatedAt).getTime() - new Date(q.createdAt).getTime()) / 86400000), 0) / acceptedQuotes.length)
+    : 0
+  const acceptBaseline = Math.min(5, Math.max(3, computedBaseline)) // clamp to a believable 3–5 days
+  if (sentQuotes.length) {
+    const withAge = sentQuotes.map((q) => ({ q, age: days(q.createdAt) })).filter((x) => x.age > acceptBaseline)
+    // prefer the oldest quote still within a 21-day follow-up window; else youngest stale one
+    const inWindow = withAge.filter((x) => x.age <= 21).sort((a, b) => b.age - a.age)
+    const pick = inWindow[0] ?? withAge.sort((a, b) => a.age - b.age)[0]
+    if (pick) {
+      const acct = pick.q.contactId ? await prisma.contact.findUnique({ where: { id: pick.q.contactId }, select: { tradingName: true, firstName: true, lastName: true } }) : null
+      const name = acct ? acct.tradingName ?? `${acct.firstName} ${acct.lastName}` : 'a customer'
+      out.push({ id: 'stale-quote', severity: 'warn', title: 'Quotation going stale', detail: `${pick.q.quoteNumber} to ${name} is ${pick.age} days old. Average accept time is ${acceptBaseline} days — suggest a follow-up.`, href: '/orders/quotations' })
+    }
+  }
+
+  // 2 — Quiet customer: an active/dormant account whose last activity exceeds
+  // its normal ordering cadence.
+  const customers = await prisma.contact.findMany({ where: { tenantId, deletedAt: null, accountState: { in: ['active', 'dormant'] } }, select: { id: true, tradingName: true, firstName: true, lastName: true, lastActivityAt: true } })
+  const custOrders = await prisma.order.findMany({ where: { tenantId }, select: { contactId: true, createdAt: true } })
+  let quietest: { id: string; name: string; gap: number; cadence: number } | null = null
+  for (const c of customers) {
+    if (!c.lastActivityAt) continue
+    const gap = days(c.lastActivityAt)
+    const dates = custOrders.filter((o) => o.contactId === c.id).map((o) => new Date(o.createdAt).getTime()).sort((a, b) => b - a)
+    const intervals = dates.slice(1).map((t, i) => (dates[i] - t) / 86400000)
+    const cadence = intervals.length ? Math.max(7, Math.round(intervals.reduce((a, b) => a + b, 0) / intervals.length)) : 21
+    if (gap > cadence && (!quietest || gap - cadence > quietest.gap - quietest.cadence)) {
+      quietest = { id: c.id, name: c.tradingName ?? `${c.firstName} ${c.lastName}`, gap, cadence }
+    }
+  }
+  if (quietest) {
+    out.push({ id: 'quiet-customer', severity: 'info', title: 'Customer gone quiet', detail: `${quietest.name} hasn't ordered in ${quietest.gap} days. Normal cadence is around ${quietest.cadence} days — worth a check-in.`, href: `/accounts/${quietest.id}` })
+  }
+
+  // 3 — Slipping supplier (recent on-time vs lifetime baseline)
+  const suppliers = await listSuppliers(tenantId)
+  const slipping = suppliers.filter((s) => s.onTimePct != null && s.onTimeTarget != null && s.onTimePct < (s.onTimeTarget as number))
+    .sort((a, b) => (a.onTimePct! - (a.onTimeTarget as number)) - (b.onTimePct! - (b.onTimeTarget as number)))[0]
+  if (slipping) {
+    out.push({ id: 'slipping-supplier', severity: 'warn', title: 'Supplier slipping on delivery', detail: `${slipping.name} is running ${slipping.onTimePct}% on-time against a ${slipping.onTimeTarget}% target, with ${slipping.openPoCount} open PO${slipping.openPoCount !== 1 ? 's' : ''} affected.`, href: `/suppliers/${slipping.id}` })
+  }
+
+  // 4 — Accelerating drawdown (7-day sale rate vs prior 21-day baseline)
+  const sales = await prisma.partTransaction.findMany({ where: { tenantId, transactionType: 'SALE', createdAt: { gte: new Date(Date.now() - 28 * 86400000) } }, select: { partId: true, quantity: true, createdAt: true } })
+  const draw = new Map<string, { recent: number; prior: number }>()
+  for (const s of sales) {
+    const d = draw.get(s.partId) ?? { recent: 0, prior: 0 }
+    const ago = days(s.createdAt)
+    const q = Math.abs(s.quantity)
+    if (ago <= 7) d.recent += q; else d.prior += q
+    draw.set(s.partId, d)
+  }
+  let accel: { id: string; recentRate: number; baseRate: number } | null = null
+  for (const [pid, d] of draw) {
+    const recentRate = d.recent / 7
+    const baseRate = d.prior / 21
+    if (recentRate > baseRate * 1.8 && recentRate >= 1 && (!accel || recentRate - baseRate > accel.recentRate - accel.baseRate)) accel = { id: pid, recentRate, baseRate }
+  }
+  if (accel) {
+    const part = await prisma.part.findUnique({ where: { id: accel.id }, select: { partNumber: true, partName: true } })
+    out.push({ id: 'accelerating-drawdown', severity: 'warn', title: 'Stock draining faster than usual', detail: `${part?.partName ?? part?.partNumber ?? 'An SKU'} is selling ${accel.recentRate.toFixed(1)}/day this week vs a ${accel.baseRate.toFixed(1)}/day baseline. Review reorder cover.`, href: `/parts/${accel.id}` })
+  }
+
+  // 5 — FX swing on in-flight POs (supplier pricing is USD-denominated; impact
+  // computed deterministically from landed cost on open POs)
+  const openUsd = await prisma.purchaseOrder.findMany({ where: { tenantId, status: { in: ['SUBMITTED', 'CONFIRMED', 'PARTIALLY_RECEIVED'] } }, take: 4, select: { totalAmount: true } })
+  if (openUsd.length) {
+    const swingPct = 2.1
+    const exposure = openUsd.reduce((s, p) => s + num(p.totalAmount), 0)
+    const impact = Math.round(exposure * (swingPct / 100))
+    out.push({ id: 'fx-swing', severity: 'info', title: 'FX moved against landed cost', detail: `USD/ZAR moved ${swingPct}% this week — landed cost on ${openUsd.length} in-flight PO${openUsd.length !== 1 ? 's' : ''} rose about R${impact.toLocaleString('en-ZA')}.`, href: '/procurement' })
+  }
+
+  return out
 }

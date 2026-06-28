@@ -46,6 +46,7 @@ import {
   Truck,
   Warehouse,
   CalendarClock,
+  LifeBuoy,
 } from 'lucide-react'
 import { AnimatedIcon, type IconAnimationVariant } from '@/components/ui/animated-icon'
 import { cn } from '@/utils/cn'
@@ -102,6 +103,7 @@ const navigationIcons: Record<string, NavIconConfig> = {
   '/invoicing': { icon: Receipt, animation: 'slide-up' },
   '/procurement': { icon: Truck, animation: 'drive' },
   '/inventory': { icon: Warehouse, animation: 'pulse' },
+  '/service': { icon: LifeBuoy, animation: 'pulse' },
   // NSA Security demo items — distinct icons per item (Phase 6.5 fix)
   '/security/quote-requests': { icon: Sparkles, animation: 'zap' }, // AI-parsed quote enquiries
   '/security/calendar': { icon: Calendar, animation: 'pulse' }, // Operations calendar

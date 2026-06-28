@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePurchaseOrders, useReceivePO } from '@/hooks/api/useLifecycle'
+import { InsightsRail } from '@/components/lifecycle/InsightsRail'
 import { formatCurrency } from '@/lib/currency'
 
 const dayMs = 86400000
@@ -45,6 +46,7 @@ export default function ReceivingWorkspace() {
     <PageContainer>
       <Link to="/procurement" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Procurement</Link>
       <PageTitle title="Receiving" description="Goods inbound from suppliers" />
+      <InsightsRail className="mb-4" only={['slipping-supplier', 'fx-swing']} title="Supply watch" />
       {isLoading ? <Skeleton className="h-64" /> : inFlight.length === 0 ? (
         <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">No POs in transit. Send a draft PO from Procurement to expect a receipt here.</CardContent></Card>
       ) : (

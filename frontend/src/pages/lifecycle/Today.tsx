@@ -1,14 +1,16 @@
 import { Link } from 'react-router-dom'
-import { Clock, Trophy, AlertTriangle, Truck, Inbox, FileClock, PackageCheck, Banknote, LayoutDashboard, ArrowRight, CheckCircle2 } from 'lucide-react'
+import { Clock, Trophy, AlertTriangle, Truck, Inbox, FileClock, PackageCheck, Banknote, LayoutDashboard, ArrowRight, CheckCircle2, Sparkles } from 'lucide-react'
 import { PageContainer } from '@/components/layout'
-import { PageTitle } from '@/components/ui/page-title'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToday } from '@/hooks/api/useLifecycle'
+import { InsightsRail } from '@/components/lifecycle/InsightsRail'
 import { formatCurrency } from '@/lib/currency'
 import { cn } from '@/utils/cn'
+
+const SOURCE_LABEL: Record<string, string> = { cold_rfq: 'Cold RFQ', outbound: 'Outbound', referral: 'Referral' }
 
 const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString('en-ZA', { day: '2-digit', month: 'short' }) : '—')
 
@@ -57,11 +59,11 @@ export default function Today() {
 
   return (
     <PageContainer>
-      <PageTitle
-        title="Today"
-        description="What needs your attention"
-        actions={<Button variant="outline" asChild><Link to="/command-centre"><LayoutDashboard className="mr-1.5 h-4 w-4" />Command Centre</Link></Button>}
-      />
+      {/* UI discipline: sidebar already says "Today" — lead with the work, not a repeated title */}
+      <div className="mb-4 flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">What needs your attention today</p>
+        <Button variant="outline" size="sm" asChild><Link to="/command-centre"><LayoutDashboard className="mr-1.5 h-4 w-4" />Command Centre</Link></Button>
+      </div>
       {isLoading || !data ? (
         <Skeleton className="h-64" />
       ) : (
@@ -73,11 +75,21 @@ export default function Today() {
             <Kpi icon={Truck} label="Supplier on-time" value={`${data.kpis.supplierOnTimePct}%`} tone="text-emerald-500" />
           </div>
 
+          <InsightsRail className="mt-6" />
+
           {data.openEnquiries === 0 && data.staleQuotations.length === 0 && data.overdueInvoices.length === 0 && data.reorderCandidates.length === 0 && (
             <Card className="mt-6"><CardContent className="py-10 text-center text-sm text-muted-foreground"><CheckCircle2 className="mx-auto mb-2 h-6 w-6 text-emerald-500" />You're caught up. Check back tomorrow.</CardContent></Card>
           )}
 
           <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {data.newBusiness?.length > 0 && (
+              <Section icon={Sparkles} title="New business" count={data.newBusiness.length}>
+                {data.newBusiness.map((l: any) => (
+                  <Row key={l.id} to={`/accounts/${l.id}`} primary={l.name} secondary={`${l.source ? SOURCE_LABEL[l.source] ?? l.source : 'Lead'}${l.ageDays != null ? ` · ${l.ageDays === 0 ? 'today' : `${l.ageDays}d ago`}` : ''}`} />
+                ))}
+              </Section>
+            )}
+
             <Section icon={Inbox} title="Open enquiries" count={data.openEnquiries} empty="No open enquiries.">
               <Link to="/inbox" className="flex items-center justify-between rounded-md px-1 py-1.5 text-sm hover:bg-accent/40">
                 <span>{data.openEnquiries} RFQ{data.openEnquiries !== 1 ? 's' : ''} in triage</span><ArrowRight className="h-4 w-4 text-muted-foreground" />

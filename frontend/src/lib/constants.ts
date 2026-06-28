@@ -143,7 +143,7 @@ export const CUSTOM_FIELD_ENTITY_TYPES = [
 // Hardware Distribution demo: nav reflects the distributor workflow.
 // Names here are the relabels shown in the sidebar (Enquiries = inbox,
 // Accounts = contacts, Catalog = parts).
-// Consolidated IA (Workshop-1 refinement): 8 items, no Billing/Invoicing nav.
+// Consolidated IA (Refinement v2): 9 items, no Billing/Invoicing nav.
 // Quotes & invoices are facets of an Order, not separate modules.
 export const NAVIGATION_ITEMS = [
   { name: 'Today', href: '/today' },
@@ -153,6 +153,7 @@ export const NAVIGATION_ITEMS = [
   { name: 'Catalog', href: '/parts' },
   { name: 'Inventory', href: '/inventory' },
   { name: 'Procurement', href: '/procurement' },
+  { name: 'Service', href: '/service' },
   { name: 'Copilot', href: '/copilot' },
 ] as const
 
@@ -181,7 +182,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     id: 'supply',
     label: 'Supply',
-    items: ['/inventory', '/procurement'],
+    items: ['/inventory', '/procurement', '/service'],
   },
   {
     id: 'ai-workspace',

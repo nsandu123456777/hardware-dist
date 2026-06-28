@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '@/lib/api'
 import { formatCurrency } from '@/lib/currency'
 import { useDraftReorderPOs } from '@/hooks/api/useLifecycle'
+import { InsightsRail } from '@/components/lifecycle/InsightsRail'
 
 const USD_ZAR = 18.65
 
@@ -65,6 +66,7 @@ export default function ReorderWorkspace() {
         description="Items below reorder point, grouped by supplier — each group becomes one purchase order"
         actions={<Button disabled={selectedCount === 0 || draft.isPending} onClick={() => doDraft([...selected])}><Sparkles className="mr-1.5 h-4 w-4" />Draft all POs ({selectedCount})</Button>}
       />
+      <InsightsRail className="mb-4" only={['accelerating-drawdown', 'slipping-supplier']} title="Replenishment signals" />
       {isLoading ? (
         <Skeleton className="h-64" />
       ) : groups.length === 0 ? (

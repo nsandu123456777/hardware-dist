@@ -68,6 +68,7 @@ const ReceivingWorkspace = lazy(() => import('@/pages/lifecycle/ReceivingWorkspa
 const PickingWorkspace = lazy(() => import('@/pages/lifecycle/PickingWorkspace'))
 const QuotationsFollowup = lazy(() => import('@/pages/lifecycle/QuotationsFollowup'))
 const AgedDebtor = lazy(() => import('@/pages/lifecycle/AgedDebtor'))
+const Service = lazy(() => import('@/pages/lifecycle/Service'))
 const Knowledge = lazy(() => import('@/pages/Knowledge'))
 const KnowledgeDetail = lazy(() => import('@/pages/KnowledgeDetail'))
 const KnowledgeSettings = lazy(() => import('@/pages/KnowledgeSettings'))
@@ -254,6 +255,8 @@ function App() {
                     <Route path="suppliers/:id" element={<SupplierDetail />} />
                     <Route path="inventory" element={<InventoryDashboard />} />
                     <Route path="inventory/reorder" element={<ReorderWorkspace />} />
+                    <Route path="service" element={<Service />} />
+                    <Route path="service/:id" element={<Service />} />
                     <Route path="accounts" element={<AccountsList />} />
                     <Route path="accounts/:id" element={<AccountDetail />} />
                     <Route path="invoicing" element={<Invoicing />} />

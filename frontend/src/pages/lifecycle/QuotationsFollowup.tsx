@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { InsightsRail } from '@/components/lifecycle/InsightsRail'
 import { api } from '@/lib/api'
 import { formatCurrency } from '@/lib/currency'
 import { cn } from '@/utils/cn'
@@ -26,6 +27,7 @@ export default function QuotationsFollowup() {
     <PageContainer>
       <Link to="/orders" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Orders</Link>
       <PageTitle title="Quotations follow-up" description="Quotes sent, awaiting acceptance — oldest first" />
+      <InsightsRail className="mb-4" only={['stale-quote', 'quiet-customer']} title="Worth a nudge" />
       {isLoading ? <Skeleton className="h-64" /> : rows.length === 0 ? (
         <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">No quotations awaiting acceptance. Quotes appear here once sent and before they're accepted.</CardContent></Card>
       ) : (

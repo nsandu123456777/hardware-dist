@@ -385,6 +385,10 @@ model Contact {
   creditTermsDays    Int?           @map("credit_terms_days")
   creditLimit        Decimal?       @map("credit_limit") @db.Decimal(15, 2)
   territory          String?
+  // Hardware demo (Refinement v2): account state drives Accounts tabs + New Business
+  // funnel. One of lead / prospect / active / dormant.
+  accountState       String?        @map("account_state")
+  accountSource      String?        @map("account_source")
   contactType        ContactType?   @map("contact_type")
   leadScore          Int            @default(0) @map("lead_score")
   leadScoreBreakdown Json?          @map("lead_score_breakdown")

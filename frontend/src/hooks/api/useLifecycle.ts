@@ -97,8 +97,37 @@ export const useSupplier = (id: string) =>
   useQuery({ queryKey: ['lifecycle', 'supplier', id], queryFn: () => unwrap<any>(api.get(`/lifecycle/suppliers/${id}`)), enabled: !!id })
 
 // ── Accounts ──
+export type AccountState = 'lead' | 'prospect' | 'active' | 'dormant'
+export interface AccountRow {
+  id: string; firstName: string; lastName: string; tradingName: string | null; email: string | null
+  jobTitle: string | null; territory: string | null; creditTermsDays: number | null; creditLimit: number | null
+  state: AccountState; source: string | null; owner: string | null; hasWonDeal: boolean
+  openQuoteValue: number; daysInPipeline: number; lastActivity: string | null; lastActivityDays: number | null; openOrders: number
+}
+export const useAccounts = () =>
+  useQuery({ queryKey: ['lifecycle', 'accounts'], queryFn: () => unwrap<AccountRow[]>(api.get('/lifecycle/accounts')) })
 export const useAccountFeed = (id: string) =>
   useQuery({ queryKey: lk.feed(id), queryFn: () => unwrap<any>(api.get(`/lifecycle/accounts/${id}/feed`)), enabled: !!id })
+export const useSetAccountState = () =>
+  useLifecycleMutation<{ id: string; state: AccountState }>(({ id, state }) => api.post(`/lifecycle/accounts/${id}/state`, { state }).then((r) => r.data.data))
+
+// ── Service (mocked surface) ──
+export interface ServiceTicket {
+  id: string; kind: string; priority: string; account: string; subject: string
+  stageIndex: number; stage: string; stages: string[]; serialNumber: string; partNumber: string; opened: string
+}
+export interface ServiceContract {
+  id: string; contractNumber: string; title: string; account: string; contactId: string; status: string
+  startDate: string; endDate: string; annualValue: number; responseTier: string; renewalInDays: number
+  coveredSerials: { serialNumber: string; partNumber: string; state: string }[]; replacementObligation: string
+}
+export const useServiceOverview = () =>
+  useQuery({ queryKey: ['lifecycle', 'service'], queryFn: () => unwrap<{ tickets: ServiceTicket[]; contracts: ServiceContract[]; renewals: ServiceContract[] }>(api.get('/lifecycle/service/overview')) })
+
+// ── Operational intelligence ──
+export interface Insight { id: string; severity: 'info' | 'warn' | 'alert'; title: string; detail: string; href?: string }
+export const useInsights = () =>
+  useQuery({ queryKey: ['lifecycle', 'insights'], queryFn: () => unwrap<Insight[]>(api.get('/lifecycle/insights')) })
 
 // ── Inventory ──
 export const useStockHealth = () =>

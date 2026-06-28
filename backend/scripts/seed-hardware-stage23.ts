@@ -23,6 +23,7 @@ const MARK = '[s23-seed]'
 const day = 86_400_000
 const daysAgo = (n: number) => new Date(Date.now() - n * day)
 const daysFromNow = (n: number) => new Date(Date.now() + n * day)
+const hoursAgo = (n: number) => new Date(Date.now() - n * 3_600_000)
 const money = (n: number) => Math.round(n * 100) / 100
 const pad = (n: number) => String(n).padStart(4, '0')
 
@@ -80,6 +81,9 @@ async function main() {
     { company: 'Vox Telecom', legal: 'Vox Telecom (Pty) Ltd', reg: '1998/033333/07', vat: '4960217890', terms: 45, limit: 2_000_000, territory: 'SA' },
     { company: 'Comsol Networks', legal: 'Comsol Networks (Pty) Ltd', reg: '2006/022222/07', vat: '4070208901', terms: 30, limit: 1_000_000, territory: 'AFRICA_IOI' },
   ]
+  // Refinement v2: explicit account states drive the Accounts tabs. Most are
+  // active customers; one prospect (won no deal yet) and one dormant.
+  const ACCOUNT_STATE = ['active', 'active', 'active', 'active', 'prospect', 'active', 'active', 'dormant']
   for (let i = 0; i < contacts.length; i++) {
     const m = ACCOUNT_META[i] ?? ACCOUNT_META[0]
     await prisma.contact.update({
@@ -94,10 +98,39 @@ async function main() {
         territory: m.territory,
         billingAddress: `${m.company}, Finance Dept, Johannesburg, ZA`,
         deliveryAddress: `${m.company} NOC, Data Centre, Johannesburg, ZA`,
+        accountState: ACCOUNT_STATE[i] ?? 'active',
+        accountSource: i === 4 ? 'outbound' : 'referral',
+        lastActivityAt: i === 7 ? daysAgo(58) : daysAgo(2 + i),
       },
     })
   }
   console.log('enriched', contacts.length, 'accounts')
+
+  // ── 1b. New-business accounts (cold RFQ → lead, plus a prospect) ───────────
+  // A cold RFQ from an unknown sender auto-creates a lead account with the
+  // enquiry attached; it surfaces in the Accounts → New Business tab + Today.
+  await prisma.contact.deleteMany({ where: { tenantId, accountSource: 'cold_rfq' } }).catch(() => {})
+  const coldLead = await prisma.contact.create({
+    data: {
+      tenantId, firstName: 'Thabo', lastName: 'Maritz', email: 'procurement@balwinfibre.co.za', phone: '+27 11 555 0142',
+      tradingName: 'Balwin Fibre', legalName: 'Balwin Fibre (Pty) Ltd', jobTitle: 'Procurement Lead', territory: 'SA',
+      lifecycleStage: 'lead', accountState: 'lead', accountSource: 'cold_rfq', ownerId, createdBy: ownerId,
+      lastActivityAt: hoursAgo(3),
+    },
+  })
+  const coldConv = await prisma.conversation.create({
+    data: {
+      tenantId, channel: 'email', status: 'open', subject: 'RFQ: 10G optics + LC patch leads for new estate rollout',
+      senderName: 'Thabo Maritz', senderEmail: 'procurement@balwinfibre.co.za', senderPhone: '+27 11 555 0142',
+      branchId, assignedTo: ownerId, contactId: coldLead.id, lastMessageAt: hoursAgo(3), unreadCount: 1,
+      createdAt: hoursAgo(3), updatedAt: hoursAgo(3),
+    },
+  })
+  await prisma.message.create({
+    data: { conversationId: coldConv.id, direction: 'inbound', channel: 'email', createdAt: hoursAgo(3),
+      content: 'Hi, we are rolling out a new estate and need pricing on 40x 10G SFP+ SR optics (Cisco coded) and 200x LC-LC OS2 SM 3m patch leads. Please quote with lead times. Regards, Thabo — Balwin Fibre.' },
+  })
+  console.log('seeded cold-RFQ lead account + enquiry')
 
   // ── 2. Account documents + SLA contracts ──────────────────────────────────
   for (let i = 0; i < contacts.length; i++) {
@@ -110,12 +143,15 @@ async function main() {
       })
     }
   }
-  for (const [idx, n] of [[0, 'SLA-2026-001'], [5, 'SLA-2026-002']] as const) {
+  const slaPlan = [
+    { idx: 0, n: 'SLA-2026-001', title: 'EOL Cisco SLA — Platinum (4-hour on-site)', end: daysFromNow(38), value: 142_000, notes: '4-hour on-site response on end-of-life Catalyst 9300 estate. Renewal due soon.' },
+    { idx: 5, n: 'SLA-2026-002', title: 'EOL Cisco SLA — Gold (NBD)', end: daysFromNow(245), value: 78_000, notes: 'Next-business-day support on end-of-life Catalyst estate.' },
+  ] as const
+  for (const s of slaPlan) {
     await prisma.slaContract.create({
       data: {
-        tenantId, contactId: contacts[idx as number].id, contractNumber: n, title: 'EOL Cisco SLA — Gold (NBD)',
-        status: 'active', startDate: daysAgo(120), endDate: daysFromNow(245), annualValue: 78_000,
-        notes: 'Next-business-day support on end-of-life Catalyst 9300 estate.',
+        tenantId, contactId: contacts[s.idx].id, contractNumber: s.n, title: s.title,
+        status: 'active', startDate: daysAgo(327), endDate: s.end, annualValue: s.value, notes: s.notes,
       },
     })
   }
