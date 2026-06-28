@@ -273,7 +273,7 @@ export default function QuoteDetail() {
   const handleAcceptToOrder = async () => {
     if (!quote) return
     const order = (await createOrder.mutateAsync({ quoteId: quote.id })) as { id: string; orderNumber: string }
-    toast.success(`Quote accepted — order ${order.orderNumber} created`)
+    toast.success(`Quote accepted — order ${order.orderNumber} created`, { description: 'Allocate stock on the order to begin fulfilment.' })
     navigate(`/orders/${order.id}`)
   }
 

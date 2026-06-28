@@ -65,14 +65,48 @@ export async function getOrder(tenantId: string, id: string) {
   const order = await prisma.order.findFirst({ where: { id, tenantId }, include: { lineItems: { orderBy: { sortOrder: 'asc' } } } })
   if (!order) throw new NotFoundError('Order not found')
   const contact = order.contactId ? await prisma.contact.findUnique({ where: { id: order.contactId } }) : null
-  const quote = order.quoteId ? await prisma.quote.findUnique({ where: { id: order.quoteId }, select: { id: true, quoteNumber: true, status: true } }) : null
-  const invoice = order.invoiceId ? await prisma.invoice.findUnique({ where: { id: order.invoiceId }, select: { id: true, invoiceNumber: true, status: true } }) : null
-  const relatedPOs = await prisma.purchaseOrder.findMany({ where: { tenantId, sourceOrderId: id }, select: { id: true, poNumber: true, status: true, expectedAt: true } })
+  const quote = order.quoteId
+    ? await prisma.quote.findUnique({ where: { id: order.quoteId }, select: { id: true, quoteNumber: true, status: true, total: true, version: true, approvalStatus: true } })
+    : null
+  let invoice = order.invoiceId ? await prisma.invoice.findUnique({ where: { id: order.invoiceId } }) : null
+  if (!invoice) invoice = await prisma.invoice.findFirst({ where: { tenantId, sourceOrderId: id } }) // seeded orders link via sourceOrderId
+
+  const relatedPOsRaw = await prisma.purchaseOrder.findMany({ where: { tenantId, sourceOrderId: id }, select: { id: true, poNumber: true, status: true, expectedAt: true, supplierId: true, totalAmount: true, landedCostZar: true } })
+  const sups = await prisma.supplier.findMany({ where: { id: { in: [...new Set(relatedPOsRaw.map((p) => p.supplierId))] } }, select: { id: true, name: true } })
+  const smap = new Map(sups.map((s) => [s.id, s.name]))
+  const relatedPurchaseOrders = relatedPOsRaw.map((p) => ({ id: p.id, poNumber: p.poNumber, status: p.status, expectedAt: p.expectedAt, supplier: smap.get(p.supplierId) ?? '—', totalAmount: num(p.totalAmount), landedCostZar: num(p.landedCostZar) }))
+
+  // Source RFQ — the account's latest inbound email enquiry
+  let sourceRfq: { id: string; subject: string | null; body: string } | null = null
+  if (order.contactId) {
+    const conv = await prisma.conversation.findFirst({ where: { tenantId, contactId: order.contactId, channel: 'email' }, orderBy: { lastMessageAt: 'desc' }, include: { messages: { where: { direction: 'inbound' }, orderBy: { createdAt: 'desc' }, take: 1 } } })
+    if (conv) sourceRfq = { id: conv.id, subject: conv.subject, body: conv.messages[0]?.content ?? '' }
+  }
+
+  // Activity timeline — synthesized from the record's timestamps
+  const timeline: { label: string; at: Date }[] = [{ label: `Order ${order.orderNumber} created`, at: order.createdAt }]
+  if (quote) timeline.push({ label: `Accepted from quote ${quote.quoteNumber}`, at: order.createdAt })
+  for (const po of relatedPurchaseOrders) timeline.push({ label: `${po.poNumber} raised to ${po.supplier} for shortfall`, at: order.updatedAt })
+  if (order.despatchedAt) timeline.push({ label: `Despatched — waybill ${order.waybillNumber}`, at: order.despatchedAt })
+  if (order.deliveredAt) timeline.push({ label: 'Delivered to customer', at: order.deliveredAt })
+  if (invoice) timeline.push({ label: `Invoice ${invoice.invoiceNumber} generated`, at: invoice.issueDate })
+  if (invoice?.paidAt) timeline.push({ label: 'Payment received in full', at: invoice.paidAt })
+  if (order.closedAt) timeline.push({ label: 'Order closed', at: order.closedAt })
+  timeline.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime())
+
   return {
     ...order, subtotal: num(order.subtotal), taxAmount: num(order.taxAmount), total: num(order.total),
     lineItems: order.lineItems.map((l) => ({ ...l, unitPrice: num(l.unitPrice), total: num(l.total) })),
-    account: contact ? { id: contact.id, name: contact.tradingName ?? `${contact.firstName} ${contact.lastName}`, email: contact.email } : null,
-    sourceQuote: quote, invoice, relatedPurchaseOrders: relatedPOs,
+    account: contact
+      ? { id: contact.id, name: contact.tradingName ?? `${contact.firstName} ${contact.lastName}`, contactName: `${contact.firstName} ${contact.lastName}`, email: contact.email, deliveryAddress: contact.deliveryAddress, billingAddress: contact.billingAddress }
+      : null,
+    sourceQuote: quote ? { id: quote.id, quoteNumber: quote.quoteNumber, status: quote.status, total: num(quote.total), version: quote.version, approvalStatus: quote.approvalStatus } : null,
+    sourceRfq,
+    invoice: invoice
+      ? { id: invoice.id, invoiceNumber: invoice.invoiceNumber, status: invoice.status, total: num(invoice.total), amountDue: num(invoice.amountDue), amountPaid: num(invoice.amountPaid), glPostedAt: invoice.glPostedAt, paidAt: invoice.paidAt, issueDate: invoice.issueDate, dueDate: invoice.dueDate }
+      : null,
+    relatedPurchaseOrders,
+    timeline,
   }
 }
 
