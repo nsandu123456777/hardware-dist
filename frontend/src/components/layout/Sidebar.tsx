@@ -45,6 +45,7 @@ import {
   Target,
   Truck,
   Warehouse,
+  CalendarClock,
 } from 'lucide-react'
 import { AnimatedIcon, type IconAnimationVariant } from '@/components/ui/animated-icon'
 import { cn } from '@/utils/cn'
@@ -94,6 +95,7 @@ const navigationIcons: Record<string, NavIconConfig> = {
   '/inbox': { icon: Inbox, animation: 'wiggle' }, // Inbox
   '/copilot': { icon: Bot, animation: 'nod' }, // AI workspace — Copilot
   // Hardware Distribution — Stage 2/3 lifecycle workspaces (unique icons)
+  '/today': { icon: CalendarClock, animation: 'pulse' },
   '/command-centre': { icon: LayoutDashboard, animation: 'pulse' },
   '/accounts': { icon: Building2, animation: 'pulse' },
   '/orders': { icon: ShoppingCart, animation: 'bounce' },

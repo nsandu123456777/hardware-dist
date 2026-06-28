@@ -52,6 +52,7 @@ const Sequences = lazy(() => import('@/pages/Sequences'))
 const SequenceDetail = lazy(() => import('@/pages/SequenceDetail'))
 const Copilot = lazy(() => import('@/pages/Copilot'))
 // Hardware Distribution — Stage 2/3 lifecycle workspaces
+const Today = lazy(() => import('@/pages/lifecycle/Today'))
 const CommandCentre = lazy(() => import('@/pages/lifecycle/CommandCentre'))
 const Orders = lazy(() => import('@/pages/lifecycle/Orders'))
 const OrderDetail = lazy(() => import('@/pages/lifecycle/OrderDetail'))
@@ -233,8 +234,9 @@ function App() {
                         /security/dashboard explicitly) since hidden
                         modules still wire up at this path. */}
                     {/* Security Command Center is the post-login landing (NSA fork). */}
-                    <Route index element={<Navigate to="/inbox" replace />} />
+                    <Route index element={<Navigate to="/today" replace />} />
                     {/* Hardware Distribution — Stage 2/3 lifecycle workspaces */}
+                    <Route path="today" element={<Today />} />
                     <Route path="command-centre" element={<CommandCentre />} />
                     <Route path="orders" element={<Orders />} />
                     <Route path="orders/:id" element={<OrderDetail />} />

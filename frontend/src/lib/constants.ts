@@ -143,16 +143,16 @@ export const CUSTOM_FIELD_ENTITY_TYPES = [
 // Hardware Distribution demo: nav reflects the distributor workflow.
 // Names here are the relabels shown in the sidebar (Enquiries = inbox,
 // Accounts = contacts, Catalog = parts).
+// Consolidated IA (Workshop-1 refinement): 8 items, no Billing/Invoicing nav.
+// Quotes & invoices are facets of an Order, not separate modules.
 export const NAVIGATION_ITEMS = [
-  { name: 'Command Centre', href: '/command-centre' },
+  { name: 'Today', href: '/today' },
   { name: 'Enquiries', href: '/inbox' },
   { name: 'Accounts', href: '/accounts' },
-  { name: 'Catalog', href: '/parts' },
-  { name: 'Quotes', href: '/billing?tab=quotes' },
   { name: 'Orders', href: '/orders' },
-  { name: 'Invoicing', href: '/invoicing' },
-  { name: 'Procurement', href: '/procurement' },
+  { name: 'Catalog', href: '/parts' },
   { name: 'Inventory', href: '/inventory' },
+  { name: 'Procurement', href: '/procurement' },
   { name: 'Copilot', href: '/copilot' },
 ] as const
 
@@ -171,17 +171,17 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     id: 'overview',
     label: 'Overview',
-    items: ['/command-centre', '/inbox'],
+    items: ['/today', '/inbox'],
   },
   {
     id: 'sales',
     label: 'Sales',
-    items: ['/accounts', '/parts', '/billing?tab=quotes', '/orders', '/invoicing'],
+    items: ['/accounts', '/orders', '/parts'],
   },
   {
     id: 'supply',
     label: 'Supply',
-    items: ['/procurement', '/inventory'],
+    items: ['/inventory', '/procurement'],
   },
   {
     id: 'ai-workspace',

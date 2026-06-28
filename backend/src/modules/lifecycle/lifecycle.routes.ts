@@ -97,4 +97,7 @@ export default async function lifecycleRoutes(app: FastifyInstance): Promise<voi
   app.get('/command-centre/kpis', { preHandler: read }, async (r, reply) =>
     success(reply, await svc.commandCentreKpis(tid(r)))
   )
+  app.get('/today', { preHandler: read }, async (r, reply) =>
+    success(reply, await svc.today(tid(r)))
+  )
 }

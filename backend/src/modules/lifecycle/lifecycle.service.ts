@@ -518,3 +518,34 @@ export async function commandCentreKpis(tenantId: string) {
     supplierOnTimePct: supplierOnTime, despatchSlaPct: despatchSla, dsoDays: dso, topAccounts,
   }
 }
+
+// ── TODAY (per-role landing) ────────────────────────────────────────────────
+
+export async function today(tenantId: string) {
+  const kpis = await commandCentreKpis(tenantId)
+  const fiveDaysAgo = new Date(Date.now() - 5 * 86400000)
+  const [staleQuotes, overdue, parts, openEnquiries, expectedReceipts] = await Promise.all([
+    prisma.quote.findMany({ where: { tenantId, status: 'sent', createdAt: { lt: fiveDaysAgo } }, orderBy: { createdAt: 'asc' }, take: 10, select: { id: true, quoteNumber: true, contactId: true, total: true, createdAt: true } }),
+    prisma.invoice.findMany({ where: { tenantId, status: 'overdue' }, orderBy: { dueDate: 'asc' }, select: { id: true, invoiceNumber: true, billingName: true, total: true, dueDate: true, sourceOrderId: true } }),
+    prisma.part.findMany({ where: { tenantId }, select: { id: true, partNumber: true, partName: true, quantityOnHand: true, quantityReserved: true, minStockLevel: true } }),
+    prisma.conversation.count({ where: { tenantId, status: 'open' } }),
+    prisma.purchaseOrder.findMany({ where: { tenantId, status: { in: ['SUBMITTED', 'CONFIRMED', 'PARTIALLY_RECEIVED'] }, expectedAt: { lte: new Date(Date.now() + 7 * 86400000) } }, orderBy: { expectedAt: 'asc' }, take: 10, select: { id: true, poNumber: true, supplierId: true, expectedAt: true } }),
+  ])
+  const cids = [...new Set(staleQuotes.map((q) => q.contactId).filter(Boolean))] as string[]
+  const contacts = await prisma.contact.findMany({ where: { id: { in: cids } }, select: { id: true, tradingName: true, firstName: true, lastName: true } })
+  const cmap = new Map(contacts.map((c) => [c.id, c.tradingName ?? `${c.firstName} ${c.lastName}`]))
+  const sids = [...new Set(expectedReceipts.map((p) => p.supplierId))]
+  const suppliers = await prisma.supplier.findMany({ where: { id: { in: sids } }, select: { id: true, name: true } })
+  const smap = new Map(suppliers.map((s) => [s.id, s.name]))
+  const reorder = parts.filter((p) => p.minStockLevel > 0 && p.quantityOnHand - p.quantityReserved <= p.minStockLevel).slice(0, 8)
+  const days = (d: Date) => Math.floor((Date.now() - new Date(d).getTime()) / 86400000)
+
+  return {
+    kpis: { quoteTurnaroundDays: kpis.quoteTurnaroundDays, winRatePct: kpis.winRatePct, itemsBelowReorder: kpis.itemsBelowReorder, supplierOnTimePct: kpis.supplierOnTimePct },
+    openEnquiries,
+    staleQuotations: staleQuotes.map((q) => ({ id: q.id, quoteNumber: q.quoteNumber, account: q.contactId ? cmap.get(q.contactId) ?? '—' : '—', total: num(q.total), ageDays: days(q.createdAt) })),
+    reorderCandidates: reorder.map((p) => ({ id: p.id, partNumber: p.partNumber, partName: p.partName, onHand: p.quantityOnHand - p.quantityReserved, minStock: p.minStockLevel })),
+    overdueInvoices: overdue.map((i) => ({ id: i.id, invoiceNumber: i.invoiceNumber, account: i.billingName, total: num(i.total), ageDays: days(i.dueDate), sourceOrderId: i.sourceOrderId })),
+    expectedReceipts: expectedReceipts.map((p) => ({ id: p.id, poNumber: p.poNumber, supplier: smap.get(p.supplierId) ?? '—', expectedAt: p.expectedAt })),
+  }
+}

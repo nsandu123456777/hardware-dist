@@ -106,6 +106,8 @@ export const useStockHealth = () =>
 export const useStockMovements = (partId?: string) =>
   useQuery({ queryKey: lk.movements(partId), queryFn: () => unwrap<any[]>(api.get('/lifecycle/stock/movements', { params: partId ? { partId } : {} })) })
 
-// ── Command Centre ──
+// ── Command Centre / Today ──
 export const useCommandCentre = () =>
   useQuery({ queryKey: lk.kpis, queryFn: () => unwrap<any>(api.get('/lifecycle/command-centre/kpis')) })
+export const useToday = () =>
+  useQuery({ queryKey: ['lifecycle', 'today'], queryFn: () => unwrap<any>(api.get('/lifecycle/today')) })
