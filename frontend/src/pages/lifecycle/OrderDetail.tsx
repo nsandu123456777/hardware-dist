@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams, useNavigate } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
   ArrowLeft, Boxes, Truck, FileText, ClipboardList, Wand2, Mail, ShoppingCart, Receipt, PackageCheck,
@@ -16,6 +16,7 @@ import { cn } from '@/utils/cn'
 import {
   useOrder, useAllocateOrder, useDespatchOrder, useGenerateInvoice, usePickingList, useReceivePO, usePayInvoice,
 } from '@/hooks/api/useLifecycle'
+import { PurchaseOrderDrawer } from '@/components/lifecycle/PurchaseOrderDrawer'
 
 const STATUS_COLOR: Record<string, string> = {
   draft: 'bg-gray-500/15 text-gray-500', partially_allocated: 'bg-amber-500/15 text-amber-500',
@@ -32,10 +33,10 @@ function Chip({ href, children, active }: { href: string; children: React.ReactN
 
 export default function OrderDetail() {
   const { id = '' } = useParams()
-  const navigate = useNavigate()
   const { data: order, isLoading } = useOrder(id)
   const [showPicking, setShowPicking] = useState(false)
   const [showRfq, setShowRfq] = useState(false)
+  const [drawerPoId, setDrawerPoId] = useState<string | null>(null)
   const { data: picking } = usePickingList(id, showPicking)
   const allocate = useAllocateOrder()
   const despatch = useDespatchOrder()
@@ -58,7 +59,7 @@ export default function OrderDetail() {
       const back = res.order.lineItems.reduce((s: number, l: any) => s + l.quantityBackordered, 0)
       toast.success('Allocated from stock', {
         description: `${back} units short — ${pos.map((p: any) => p.poNumber).join(', ')} drafted to ${pos[0].supplier} to cover.`,
-        action: { label: 'View PO', onClick: () => navigate(`/procurement/po/${pos[0].id}`) },
+        action: { label: 'View PO', onClick: () => setDrawerPoId(pos[0].id) },
       })
     } else {
       toast.success('Order fully allocated from stock', { description: 'Ready to pick & despatch.' })
@@ -84,28 +85,34 @@ export default function OrderDetail() {
     toast.success('Payment recorded', { description: `Order ${order.orderNumber} closed. Account balance updated.` })
   }
 
+  const canPay = !!order.invoice && order.invoice.status !== 'paid'
+
   return (
     <PageContainer>
-      <Link to="/orders" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Orders</Link>
+      {/* Sticky context strip — breadcrumb left, primary action right (stays in view on scroll) */}
+      <div className="sticky top-0 z-20 -mx-6 mb-4 flex items-center justify-between gap-3 border-b bg-background/95 px-6 py-2.5 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+        <div className="flex min-w-0 items-center gap-2 text-sm">
+          <Link to="/orders" className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" />Orders</Link>
+          <span className="text-muted-foreground/50">/</span>
+          <span className="truncate font-medium">{order.orderNumber}</span>
+          <Badge className={cn('capitalize', STATUS_COLOR[order.status])}>{order.status.replace(/_/g, ' ')}</Badge>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setShowPicking((s) => !s)}><ClipboardList className="mr-1.5 h-4 w-4" />Picking list</Button>
+          {canAllocate && <Button size="sm" onClick={onAllocate} disabled={allocate.isPending}><Wand2 className="mr-1.5 h-4 w-4" />{allocate.isPending ? 'Allocating…' : 'Allocate stock'}</Button>}
+          {canDespatch && <Button size="sm" onClick={onDespatch} disabled={despatch.isPending}><Truck className="mr-1.5 h-4 w-4" />{despatch.isPending ? 'Despatching…' : 'Despatch'}</Button>}
+          {canInvoice && <Button size="sm" onClick={onInvoice} disabled={invoice.isPending}><FileText className="mr-1.5 h-4 w-4" />{invoice.isPending ? 'Generating…' : 'Generate invoice'}</Button>}
+          {canPay && <Button size="sm" onClick={onPay} disabled={payInvoice.isPending}><CheckCircle2 className="mr-1.5 h-4 w-4" />Record payment</Button>}
+        </div>
+      </div>
 
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-semibold">{order.orderNumber}</h1>
-            <Badge className={cn('capitalize', STATUS_COLOR[order.status])}>{order.status.replace(/_/g, ' ')}</Badge>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {order.contactId ? <Link to={`/accounts/${order.contactId}`} className="hover:text-primary">{order.account?.name ?? order.accountName}</Link> : order.account?.name}
-            {' · '}{formatCurrency(order.total)}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {canAllocate && <Button onClick={onAllocate} disabled={allocate.isPending}><Wand2 className="mr-1.5 h-4 w-4" />{allocate.isPending ? 'Allocating…' : 'Allocate stock'}</Button>}
-          <Button variant="outline" onClick={() => setShowPicking((s) => !s)}><ClipboardList className="mr-1.5 h-4 w-4" />Picking list</Button>
-          {canDespatch && <Button onClick={onDespatch} disabled={despatch.isPending}><Truck className="mr-1.5 h-4 w-4" />{despatch.isPending ? 'Despatching…' : 'Despatch'}</Button>}
-          {canInvoice && <Button onClick={onInvoice} disabled={invoice.isPending}><FileText className="mr-1.5 h-4 w-4" />{invoice.isPending ? 'Generating…' : 'Generate invoice'}</Button>}
-        </div>
+      {/* Title + account */}
+      <div>
+        <h1 className="text-xl font-semibold">{order.orderNumber}</h1>
+        <p className="text-sm text-muted-foreground">
+          {order.contactId ? <Link to={`/accounts/${order.contactId}`} className="hover:text-primary">{order.account?.name ?? order.accountName}</Link> : order.account?.name}
+          {' · '}{formatCurrency(order.total)}
+        </p>
       </div>
 
       {/* Lifecycle-chain chips (anchor to sections below) */}
@@ -204,7 +211,7 @@ export default function OrderDetail() {
             {order.relatedPurchaseOrders.map((po: any) => (
               <div key={po.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
                 <div>
-                  <Link to={`/procurement/po/${po.id}`} className="font-medium hover:text-primary">{po.poNumber}</Link>
+                  <button onClick={() => setDrawerPoId(po.id)} className="font-medium hover:text-primary">{po.poNumber}</button>
                   <span className="ml-2 text-sm text-muted-foreground">{po.supplier} · ETA {fmtTime(po.expectedAt)} · {formatCurrency(po.landedCostZar)} landed</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -262,6 +269,8 @@ export default function OrderDetail() {
           </div>
         </CardContent>
       </Card>
+
+      <PurchaseOrderDrawer poId={drawerPoId} onClose={() => setDrawerPoId(null)} />
     </PageContainer>
   )
 }
