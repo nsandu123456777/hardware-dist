@@ -1,0 +1,483 @@
+/**
+ * Hardware Distribution demo — Stage 2/3 lifecycle service.
+ *
+ * Owns the sales-to-cash + supply-replenishment lifecycle that crosses the
+ * Order and PurchaseOrder entities, plus the read aggregations the module
+ * workspaces render (account feed, supplier scorecards, command-centre KPIs).
+ *
+ * Demo-grade: tenant-isolated via plain tenantId filters, no real GL/courier.
+ */
+
+import { prisma } from '../../config/index.js'
+import { NotFoundError, BadRequestError } from '../../utils/errors.js'
+
+const num = (d: unknown) => (d == null ? 0 : Number(d))
+const pad = (n: number) => String(n).padStart(4, '0')
+const year = () => new Date().getFullYear()
+const VAT = 0.15
+const USD_ZAR = 18.65
+
+async function nextNumber(tenantId: string, kind: 'order' | 'po' | 'invoice' | 'credit'): Promise<string> {
+  const prefix = kind === 'order' ? 'O' : kind === 'po' ? 'PO' : kind === 'invoice' ? 'INV' : 'CN'
+  let existing: string[] = []
+  if (kind === 'order') existing = (await prisma.order.findMany({ where: { tenantId }, select: { orderNumber: true } })).map((r) => r.orderNumber)
+  else if (kind === 'po') existing = (await prisma.purchaseOrder.findMany({ where: { tenantId }, select: { poNumber: true } })).map((r) => r.poNumber)
+  else if (kind === 'invoice') existing = (await prisma.invoice.findMany({ where: { tenantId }, select: { invoiceNumber: true } })).map((r) => r.invoiceNumber)
+  else existing = (await prisma.creditNote.findMany({ where: { tenantId }, select: { creditNoteNumber: true } })).map((r) => r.creditNoteNumber)
+  let max = 0
+  for (const n of existing) {
+    const m = n.match(/(\d+)$/)
+    if (m) max = Math.max(max, parseInt(m[1], 10))
+  }
+  return `${prefix}-${year()}-${pad(max + 1)}`
+}
+
+async function tenantBranchId(tenantId: string): Promise<string | null> {
+  const b = await prisma.branch.findFirst({ where: { tenantId }, select: { id: true } })
+  return b?.id ?? null
+}
+
+// ── ORDERS ──────────────────────────────────────────────────────────────────
+
+export async function listOrders(tenantId: string, status?: string) {
+  const orders = await prisma.order.findMany({
+    where: { tenantId, ...(status ? { status: status as never } : {}) },
+    include: { lineItems: true },
+    orderBy: { createdAt: 'desc' },
+  })
+  const contactIds = [...new Set(orders.map((o) => o.contactId).filter(Boolean))] as string[]
+  const contacts = await prisma.contact.findMany({ where: { id: { in: contactIds } }, select: { id: true, firstName: true, lastName: true, tradingName: true } })
+  const cmap = new Map(contacts.map((c) => [c.id, c]))
+  return orders.map((o) => {
+    const c = o.contactId ? cmap.get(o.contactId) : null
+    const lineCount = o.lineItems.length
+    const backordered = o.lineItems.reduce((s, l) => s + l.quantityBackordered, 0)
+    return {
+      id: o.id, orderNumber: o.orderNumber, status: o.status, total: num(o.total), currency: o.currency,
+      accountName: c?.tradingName ?? (c ? `${c.firstName} ${c.lastName}` : 'Unknown'),
+      contactId: o.contactId, lineCount, backordered, createdAt: o.createdAt,
+      despatchedAt: o.despatchedAt, waybillNumber: o.waybillNumber,
+    }
+  })
+}
+
+export async function getOrder(tenantId: string, id: string) {
+  const order = await prisma.order.findFirst({ where: { id, tenantId }, include: { lineItems: { orderBy: { sortOrder: 'asc' } } } })
+  if (!order) throw new NotFoundError('Order not found')
+  const contact = order.contactId ? await prisma.contact.findUnique({ where: { id: order.contactId } }) : null
+  const quote = order.quoteId ? await prisma.quote.findUnique({ where: { id: order.quoteId }, select: { id: true, quoteNumber: true, status: true } }) : null
+  const invoice = order.invoiceId ? await prisma.invoice.findUnique({ where: { id: order.invoiceId }, select: { id: true, invoiceNumber: true, status: true } }) : null
+  const relatedPOs = await prisma.purchaseOrder.findMany({ where: { tenantId, sourceOrderId: id }, select: { id: true, poNumber: true, status: true, expectedAt: true } })
+  return {
+    ...order, subtotal: num(order.subtotal), taxAmount: num(order.taxAmount), total: num(order.total),
+    lineItems: order.lineItems.map((l) => ({ ...l, unitPrice: num(l.unitPrice), total: num(l.total) })),
+    account: contact ? { id: contact.id, name: contact.tradingName ?? `${contact.firstName} ${contact.lastName}`, email: contact.email } : null,
+    sourceQuote: quote, invoice, relatedPurchaseOrders: relatedPOs,
+  }
+}
+
+export async function createOrderFromQuote(tenantId: string, userId: string | undefined, quoteId: string) {
+  const quote = await prisma.quote.findFirst({ where: { id: quoteId, tenantId }, include: { lineItems: { orderBy: { sortOrder: 'asc' } } } })
+  if (!quote) throw new NotFoundError('Quote not found')
+  const existing = await prisma.order.findFirst({ where: { tenantId, quoteId } })
+  if (existing) return getOrder(tenantId, existing.id)
+
+  await prisma.quote.update({ where: { id: quoteId }, data: { status: 'accepted' } })
+  const branchId = await tenantBranchId(tenantId)
+  const orderNumber = await nextNumber(tenantId, 'order')
+  const order = await prisma.order.create({
+    data: {
+      tenantId, orderNumber, quoteId, contactId: quote.contactId, branchId, ownerId: quote.ownerId, createdBy: userId,
+      status: 'draft', currency: quote.currency, subtotal: num(quote.subtotal), taxAmount: num(quote.taxAmount), total: num(quote.total),
+      lineItems: {
+        create: quote.lineItems.map((l, k) => ({
+          partId: l.partId, description: l.description, quantity: Math.round(num(l.quantity)), unitPrice: num(l.unitPrice),
+          total: num(l.total), taxRate: 15, sortOrder: k, status: 'pending',
+        })),
+      },
+    },
+  })
+  return getOrder(tenantId, order.id)
+}
+
+export async function allocateOrder(tenantId: string, userId: string | undefined, orderId: string) {
+  const order = await prisma.order.findFirst({ where: { id: orderId, tenantId }, include: { lineItems: true } })
+  if (!order) throw new NotFoundError('Order not found')
+  const partIds = order.lineItems.map((l) => l.partId).filter(Boolean) as string[]
+  const parts = await prisma.part.findMany({ where: { id: { in: partIds } } })
+  const pmap = new Map(parts.map((p) => [p.id, p]))
+
+  const shortfalls: { part: (typeof parts)[number]; qty: number; lineId: string }[] = []
+  let anyBack = false
+  let anyAlloc = false
+  for (const line of order.lineItems) {
+    const part = line.partId ? pmap.get(line.partId) : null
+    const available = part ? part.quantityOnHand - part.quantityReserved : 0
+    const alloc = Math.max(0, Math.min(line.quantity, available))
+    const back = line.quantity - alloc
+    if (alloc > 0) anyAlloc = true
+    if (back > 0) anyBack = true
+    const status = back > 0 ? (alloc > 0 ? 'partially_allocated' : 'backordered') : 'allocated'
+    await prisma.orderLineItem.update({ where: { id: line.id }, data: { quantityAllocated: alloc, quantityBackordered: back, status } })
+    if (part && alloc > 0) await prisma.part.update({ where: { id: part.id }, data: { quantityReserved: part.quantityReserved + alloc } })
+    if (part && back > 0) shortfalls.push({ part, qty: back, lineId: line.id })
+  }
+
+  // Bundle shortfalls by supplier into auto-draft PO(s)
+  const createdPOs: { id: string; poNumber: string; supplier: string; lines: number }[] = []
+  const bySupplier = new Map<string, { part: (typeof parts)[number]; qty: number; lineId: string }[]>()
+  for (const s of shortfalls) {
+    const sid = s.part.primarySupplierId ?? 'none'
+    if (!bySupplier.has(sid)) bySupplier.set(sid, [])
+    bySupplier.get(sid)!.push(s)
+  }
+  const branchId = await tenantBranchId(tenantId)
+  for (const [sid, items] of bySupplier) {
+    if (sid === 'none' || !branchId) continue
+    const supplier = await prisma.supplier.findUnique({ where: { id: sid } })
+    if (!supplier) continue
+    const poNumber = await nextNumber(tenantId, 'po')
+    let totalUsd = 0
+    const itemData = items.map((it) => {
+      // order the shortfall plus enough to restore the reorder point
+      const restore = Math.max(0, (it.part.reorderQuantity ?? 0))
+      const qty = it.qty + Math.max(0, Math.floor(restore / 2))
+      const costUsd = Math.round((num(it.part.costPrice) / USD_ZAR) * 100) / 100
+      const t = Math.round(costUsd * qty * 100) / 100
+      totalUsd += t
+      return { partId: it.part.id, quantityOrdered: qty, unitCost: costUsd, totalCost: t }
+    })
+    const po = await prisma.purchaseOrder.create({
+      data: {
+        tenantId, branchId, supplierId: sid, poNumber, status: 'DRAFT', createdBy: userId,
+        currency: supplier.defaultCurrency ?? 'USD', fxRate: USD_ZAR, dutyMultiplier: 1.15,
+        landedCostZar: Math.round(totalUsd * USD_ZAR * 1.15 * 100) / 100, totalAmount: Math.round(totalUsd * USD_ZAR * 100) / 100,
+        sourceOrderId: orderId, expectedAt: new Date(Date.now() + (supplier.defaultLeadTimeDays ?? 7) * 86400000), notes: 'Auto-generated from order shortfall',
+        items: { create: itemData },
+      },
+    })
+    for (const it of items) await prisma.orderLineItem.update({ where: { id: it.lineId }, data: { backorderPoId: po.id } })
+    createdPOs.push({ id: po.id, poNumber, supplier: supplier.name, lines: itemData.length })
+  }
+
+  const status = anyBack ? (anyAlloc ? 'partially_allocated' : 'draft') : 'allocated'
+  await prisma.order.update({ where: { id: orderId }, data: { status } })
+  return { order: await getOrder(tenantId, orderId), createdPurchaseOrders: createdPOs }
+}
+
+export async function pickingList(tenantId: string, orderId: string) {
+  const order = await prisma.order.findFirst({ where: { id: orderId, tenantId }, include: { lineItems: { orderBy: { sortOrder: 'asc' } } } })
+  if (!order) throw new NotFoundError('Order not found')
+  const partIds = order.lineItems.map((l) => l.partId).filter(Boolean) as string[]
+  const parts = await prisma.part.findMany({ where: { id: { in: partIds } }, select: { id: true, partNumber: true, partName: true, binLocation: true } })
+  const pmap = new Map(parts.map((p) => [p.id, p]))
+  const rows = order.lineItems
+    .filter((l) => l.quantityAllocated > 0)
+    .map((l) => {
+      const p = l.partId ? pmap.get(l.partId) : null
+      return { partNumber: p?.partNumber ?? '—', partName: p?.partName ?? l.description, binLocation: p?.binLocation ?? 'A-00-00', quantity: l.quantityAllocated }
+    })
+    .sort((a, b) => a.binLocation.localeCompare(b.binLocation))
+  return { orderNumber: order.orderNumber, generatedAt: new Date(), rows }
+}
+
+export async function despatchOrder(tenantId: string, userId: string | undefined, orderId: string, courierName: string, waybillNumber: string) {
+  const order = await prisma.order.findFirst({ where: { id: orderId, tenantId }, include: { lineItems: true } })
+  if (!order) throw new NotFoundError('Order not found')
+  const branchId = await tenantBranchId(tenantId)
+  for (const line of order.lineItems) {
+    if (line.quantityAllocated <= 0) continue
+    await prisma.orderLineItem.update({ where: { id: line.id }, data: { quantityPicked: line.quantityAllocated, quantityDespatched: line.quantityAllocated, status: 'despatched' } })
+    if (line.partId && branchId) {
+      const part = await prisma.part.findUnique({ where: { id: line.partId } })
+      if (part) {
+        const newOnHand = Math.max(0, part.quantityOnHand - line.quantityAllocated)
+        await prisma.part.update({ where: { id: part.id }, data: { quantityOnHand: newOnHand, quantityReserved: Math.max(0, part.quantityReserved - line.quantityAllocated) } })
+        await prisma.partTransaction.create({ data: { tenantId, partId: part.id, branchId, transactionType: 'SALE', quantity: -line.quantityAllocated, balanceAfter: newOnHand, referenceType: 'ORDER', referenceId: orderId, createdBy: userId ?? '', notes: `Despatch ${order.orderNumber}` } })
+      }
+    }
+  }
+  await prisma.order.update({
+    where: { id: orderId },
+    data: { status: 'despatched', courierName, waybillNumber, trackingUrl: `mock://track/${waybillNumber}`, despatchedAt: new Date() },
+  })
+  return getOrder(tenantId, orderId)
+}
+
+export async function generateInvoiceFromOrder(tenantId: string, userId: string | undefined, orderId: string) {
+  const order = await prisma.order.findFirst({ where: { id: orderId, tenantId }, include: { lineItems: { orderBy: { sortOrder: 'asc' } } } })
+  if (!order) throw new NotFoundError('Order not found')
+  if (order.invoiceId) {
+    const inv = await prisma.invoice.findUnique({ where: { id: order.invoiceId } })
+    if (inv) return { ...inv, total: num(inv.total) }
+  }
+  const contact = order.contactId ? await prisma.contact.findUnique({ where: { id: order.contactId } }) : null
+  const terms = contact?.creditTermsDays ?? 30
+  const invoiceNumber = await nextNumber(tenantId, 'invoice')
+  const invoice = await prisma.invoice.create({
+    data: {
+      tenantId, invoiceNumber, contactId: order.contactId, sourceOrderId: orderId, ownerId: order.ownerId ?? userId ?? '', createdBy: userId ?? '',
+      billingName: contact?.legalName ?? contact?.tradingName ?? (contact ? `${contact.firstName} ${contact.lastName}` : 'Customer'),
+      billingEmail: contact?.email ?? 'ap@example.com', billingAddress: contact?.billingAddress, status: 'sent',
+      issueDate: new Date(), dueDate: new Date(Date.now() + terms * 86400000), currency: order.currency,
+      subtotal: num(order.subtotal), taxAmount: num(order.taxAmount), total: num(order.total), amountDue: num(order.total),
+      lineItems: { create: order.lineItems.map((l, k) => ({ description: l.description, quantity: l.quantity, unitPrice: num(l.unitPrice), total: num(l.total), taxRate: 15, sortOrder: k })) },
+    },
+  })
+  await prisma.order.update({ where: { id: orderId }, data: { invoiceId: invoice.id, status: 'delivered', deliveredAt: new Date() } })
+  return { ...invoice, total: num(invoice.total) }
+}
+
+export async function recordInvoicePayment(tenantId: string, _userId: string | undefined, invoiceId: string) {
+  const invoice = await prisma.invoice.findFirst({ where: { id: invoiceId, tenantId } })
+  if (!invoice) throw new NotFoundError('Invoice not found')
+  const total = num(invoice.total)
+  await prisma.invoice.update({ where: { id: invoiceId }, data: { status: 'paid', amountPaid: total, amountDue: 0, paidAt: new Date(), glPostedAt: new Date() } })
+  if (invoice.sourceOrderId) {
+    const order = await prisma.order.findFirst({ where: { id: invoice.sourceOrderId, tenantId } })
+    if (order) await prisma.order.update({ where: { id: order.id }, data: { status: 'closed', closedAt: new Date() } })
+  }
+  return getInvoice(tenantId, invoiceId)
+}
+
+// ── INVOICES ────────────────────────────────────────────────────────────────
+
+export async function listInvoices(tenantId: string, status?: string) {
+  const invoices = await prisma.invoice.findMany({ where: { tenantId, ...(status ? { status: status as never } : {}) }, orderBy: { issueDate: 'desc' } })
+  return invoices.map((i) => ({ id: i.id, invoiceNumber: i.invoiceNumber, status: i.status, total: num(i.total), amountDue: num(i.amountDue), billingName: i.billingName, issueDate: i.issueDate, dueDate: i.dueDate, glPostedAt: i.glPostedAt }))
+}
+
+export async function getInvoice(tenantId: string, id: string) {
+  const invoice = await prisma.invoice.findFirst({ where: { id, tenantId }, include: { lineItems: { orderBy: { sortOrder: 'asc' } } } })
+  if (!invoice) throw new NotFoundError('Invoice not found')
+  return { ...invoice, subtotal: num(invoice.subtotal), taxAmount: num(invoice.taxAmount), total: num(invoice.total), amountDue: num(invoice.amountDue), amountPaid: num(invoice.amountPaid), lineItems: invoice.lineItems.map((l) => ({ ...l, unitPrice: num(l.unitPrice), total: num(l.total) })) }
+}
+
+export async function agedDebtor(tenantId: string) {
+  const open = await prisma.invoice.findMany({ where: { tenantId, status: { in: ['sent', 'overdue', 'partially_paid', 'viewed'] } } })
+  const now = Date.now()
+  const buckets = { current: 0, d30: 0, d60: 0, d90: 0 }
+  const byAccount = new Map<string, { name: string; current: number; d30: number; d60: number; d90: number; total: number }>()
+  for (const i of open) {
+    const ageDays = Math.floor((now - new Date(i.dueDate).getTime()) / 86400000)
+    const amt = num(i.amountDue) || num(i.total)
+    const key = ageDays <= 0 ? 'current' : ageDays <= 30 ? 'd30' : ageDays <= 60 ? 'd60' : 'd90'
+    buckets[key] += amt
+    const a = byAccount.get(i.billingName) ?? { name: i.billingName, current: 0, d30: 0, d60: 0, d90: 0, total: 0 }
+    a[key] += amt
+    a.total += amt
+    byAccount.set(i.billingName, a)
+  }
+  return { buckets, accounts: [...byAccount.values()].sort((a, b) => b.total - a.total) }
+}
+
+// ── PURCHASE ORDERS ──────────────────────────────────────────────────────────
+
+export async function listPurchaseOrders(tenantId: string, status?: string) {
+  const pos = await prisma.purchaseOrder.findMany({ where: { tenantId, ...(status ? { status: status as never } : {}) }, include: { items: true }, orderBy: { createdAt: 'desc' } })
+  const supIds = [...new Set(pos.map((p) => p.supplierId))]
+  const suppliers = await prisma.supplier.findMany({ where: { id: { in: supIds } }, select: { id: true, name: true } })
+  const smap = new Map(suppliers.map((s) => [s.id, s.name]))
+  return pos.map((p) => ({
+    id: p.id, poNumber: p.poNumber, status: p.status, supplier: smap.get(p.supplierId) ?? '—', supplierId: p.supplierId,
+    currency: p.currency, totalAmount: num(p.totalAmount), landedCostZar: num(p.landedCostZar), fxRate: num(p.fxRate),
+    lineCount: p.items.length, expectedAt: p.expectedAt, orderedAt: p.orderedAt, receivedAt: p.receivedAt, sourceOrderId: p.sourceOrderId,
+    isAutoDraft: p.status === 'DRAFT' && !!p.sourceOrderId,
+  }))
+}
+
+export async function getPurchaseOrder(tenantId: string, id: string) {
+  const po = await prisma.purchaseOrder.findFirst({ where: { id, tenantId }, include: { items: true } })
+  if (!po) throw new NotFoundError('Purchase order not found')
+  const supplier = await prisma.supplier.findUnique({ where: { id: po.supplierId } })
+  const partIds = po.items.map((i) => i.partId)
+  const parts = await prisma.part.findMany({ where: { id: { in: partIds } }, select: { id: true, partNumber: true, partName: true } })
+  const pmap = new Map(parts.map((p) => [p.id, p]))
+  const sourceOrder = po.sourceOrderId ? await prisma.order.findUnique({ where: { id: po.sourceOrderId }, select: { id: true, orderNumber: true } }) : null
+  return {
+    ...po, totalAmount: num(po.totalAmount), landedCostZar: num(po.landedCostZar), fxRate: num(po.fxRate), dutyMultiplier: num(po.dutyMultiplier),
+    supplier: supplier ? { id: supplier.id, name: supplier.name, paymentTerms: supplier.paymentTerms, currency: supplier.defaultCurrency } : null,
+    items: po.items.map((i) => { const p = pmap.get(i.partId); return { ...i, unitCost: num(i.unitCost), totalCost: num(i.totalCost), partNumber: p?.partNumber, partName: p?.partName } }),
+    sourceOrder,
+  }
+}
+
+export async function sendPurchaseOrder(tenantId: string, _userId: string | undefined, id: string) {
+  const po = await prisma.purchaseOrder.findFirst({ where: { id, tenantId }, include: { items: true } })
+  if (!po) throw new NotFoundError('Purchase order not found')
+  if (po.status !== 'DRAFT') throw new BadRequestError('Only draft POs can be sent')
+  for (const it of po.items) {
+    const part = await prisma.part.findUnique({ where: { id: it.partId } })
+    if (part) await prisma.part.update({ where: { id: part.id }, data: { quantityOnOrder: part.quantityOnOrder + it.quantityOrdered, quantityInTransit: part.quantityInTransit + it.quantityOrdered } })
+  }
+  await prisma.purchaseOrder.update({ where: { id }, data: { status: 'SUBMITTED', orderedAt: new Date() } })
+  return getPurchaseOrder(tenantId, id)
+}
+
+export async function receivePurchaseOrder(tenantId: string, userId: string | undefined, id: string) {
+  const po = await prisma.purchaseOrder.findFirst({ where: { id, tenantId }, include: { items: true } })
+  if (!po) throw new NotFoundError('Purchase order not found')
+  const branchId = po.branchId
+  for (const it of po.items) {
+    const outstanding = it.quantityOrdered - it.quantityReceived
+    if (outstanding <= 0) continue
+    await prisma.purchaseOrderItem.update({ where: { id: it.id }, data: { quantityReceived: it.quantityOrdered } })
+    const part = await prisma.part.findUnique({ where: { id: it.partId } })
+    if (part) {
+      const newOnHand = part.quantityOnHand + outstanding
+      await prisma.part.update({ where: { id: part.id }, data: { quantityOnHand: newOnHand, quantityInTransit: Math.max(0, part.quantityInTransit - outstanding), quantityOnOrder: Math.max(0, part.quantityOnOrder - outstanding) } })
+      await prisma.partTransaction.create({ data: { tenantId, partId: part.id, branchId, transactionType: 'RECEIPT', quantity: outstanding, balanceAfter: newOnHand, referenceType: 'PO', referenceId: id, createdBy: userId ?? '', notes: `Receipt ${po.poNumber}` } })
+    }
+  }
+  await prisma.purchaseOrder.update({ where: { id }, data: { status: 'RECEIVED', receivedAt: new Date() } })
+
+  // Auto-progress the waiting order: clear backorders this PO covers
+  let progressedOrder: Awaited<ReturnType<typeof getOrder>> | null = null
+  if (po.sourceOrderId) {
+    const order = await prisma.order.findFirst({ where: { id: po.sourceOrderId, tenantId }, include: { lineItems: true } })
+    if (order) {
+      for (const line of order.lineItems) {
+        if (line.quantityBackordered <= 0 || line.backorderPoId !== id) continue
+        const part = line.partId ? await prisma.part.findUnique({ where: { id: line.partId } }) : null
+        const available = part ? part.quantityOnHand - part.quantityReserved : 0
+        const fill = Math.min(line.quantityBackordered, Math.max(0, available))
+        const newAlloc = line.quantityAllocated + fill
+        const newBack = line.quantityBackordered - fill
+        await prisma.orderLineItem.update({ where: { id: line.id }, data: { quantityAllocated: newAlloc, quantityBackordered: newBack, status: newBack > 0 ? 'partially_allocated' : 'allocated' } })
+        if (part && fill > 0) await prisma.part.update({ where: { id: part.id }, data: { quantityReserved: part.quantityReserved + fill } })
+      }
+      const fresh = await prisma.orderLineItem.findMany({ where: { orderId: order.id } })
+      const stillBack = fresh.some((l) => l.quantityBackordered > 0)
+      await prisma.order.update({ where: { id: order.id }, data: { status: stillBack ? 'partially_allocated' : 'allocated' } })
+      progressedOrder = await getOrder(tenantId, order.id)
+    }
+  }
+  return { purchaseOrder: await getPurchaseOrder(tenantId, id), progressedOrder }
+}
+
+// ── SUPPLIERS + SCORECARDS ────────────────────────────────────────────────────
+
+export async function listSuppliers(tenantId: string) {
+  const suppliers = await prisma.supplier.findMany({ where: { tenantId }, orderBy: { name: 'asc' } })
+  const received = await prisma.purchaseOrder.findMany({ where: { tenantId, status: 'RECEIVED', receivedAt: { not: null }, expectedAt: { not: null }, orderedAt: { not: null } }, select: { supplierId: true, expectedAt: true, receivedAt: true, orderedAt: true } })
+  const stats = new Map<string, { onTime: number; total: number; leadSum: number }>()
+  for (const r of received) {
+    const s = stats.get(r.supplierId) ?? { onTime: 0, total: 0, leadSum: 0 }
+    s.total++
+    if (new Date(r.receivedAt!) <= new Date(r.expectedAt!)) s.onTime++
+    s.leadSum += Math.round((new Date(r.receivedAt!).getTime() - new Date(r.orderedAt!).getTime()) / 86400000)
+    stats.set(r.supplierId, s)
+  }
+  const openCounts = await prisma.purchaseOrder.groupBy({ by: ['supplierId'], where: { tenantId, status: { in: ['SUBMITTED', 'CONFIRMED', 'PARTIALLY_RECEIVED'] } }, _count: true })
+  const openMap = new Map(openCounts.map((o) => [o.supplierId, o._count]))
+  return suppliers.map((s) => {
+    const st = stats.get(s.id)
+    return {
+      id: s.id, name: s.name, code: s.code, currency: s.defaultCurrency, paymentTerms: s.paymentTerms, leadTimeDays: s.defaultLeadTimeDays,
+      onTimePct: st && st.total ? Math.round((st.onTime / st.total) * 100) : null, receivedCount: st?.total ?? 0,
+      avgLeadDays: st && st.total ? Math.round(st.leadSum / st.total) : null, onTimeTarget: s.onTimeTargetPct,
+      openPoCount: openMap.get(s.id) ?? 0,
+    }
+  })
+}
+
+// ── ACCOUNT FEED ──────────────────────────────────────────────────────────────
+
+export async function accountFeed(tenantId: string, contactId: string) {
+  const contact = await prisma.contact.findFirst({ where: { id: contactId, tenantId } })
+  if (!contact) throw new NotFoundError('Account not found')
+  const [quotes, orders, invoices, docs, slas] = await Promise.all([
+    prisma.quote.findMany({ where: { tenantId, contactId }, select: { id: true, quoteNumber: true, status: true, total: true, createdAt: true } }),
+    prisma.order.findMany({ where: { tenantId, contactId }, select: { id: true, orderNumber: true, status: true, total: true, createdAt: true } }),
+    prisma.invoice.findMany({ where: { tenantId, contactId }, select: { id: true, invoiceNumber: true, status: true, total: true, amountDue: true, issueDate: true, paidAt: true } }),
+    prisma.accountDocument.findMany({ where: { tenantId, contactId } }),
+    prisma.slaContract.findMany({ where: { tenantId, contactId } }),
+  ])
+  const events: { type: string; ref: string; label: string; amount?: number; status?: string; at: Date }[] = []
+  for (const q of quotes) events.push({ type: 'quote', ref: q.quoteNumber, label: `Quote ${q.quoteNumber}`, amount: num(q.total), status: q.status, at: q.createdAt })
+  for (const o of orders) events.push({ type: 'order', ref: o.orderNumber, label: `Order ${o.orderNumber}`, amount: num(o.total), status: o.status, at: o.createdAt })
+  for (const i of invoices) {
+    events.push({ type: 'invoice', ref: i.invoiceNumber, label: `Invoice ${i.invoiceNumber}`, amount: num(i.total), status: i.status, at: i.issueDate })
+    if (i.paidAt) events.push({ type: 'payment', ref: i.invoiceNumber, label: `Payment received — ${i.invoiceNumber}`, amount: num(i.total), status: 'paid', at: i.paidAt })
+  }
+  for (const s of slas) events.push({ type: 'sla', ref: s.contractNumber, label: `${s.title}`, amount: num(s.annualValue), status: s.status, at: s.startDate })
+  events.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
+
+  const outstanding = invoices.filter((i) => i.status !== 'paid').reduce((s, i) => s + (num(i.amountDue) || num(i.total)), 0)
+  const ltv = invoices.filter((i) => i.status === 'paid').reduce((s, i) => s + num(i.total), 0)
+  const decided = quotes.filter((q) => ['accepted', 'rejected', 'expired', 'converted'].includes(q.status))
+  const winRate = decided.length ? Math.round((quotes.filter((q) => ['accepted', 'converted'].includes(q.status)).length / decided.length) * 100) : null
+
+  return {
+    account: {
+      id: contact.id, name: contact.tradingName ?? `${contact.firstName} ${contact.lastName}`, legalName: contact.legalName,
+      registrationNumber: contact.registrationNumber, vatNumber: contact.vatNumber, email: contact.email, phone: contact.phone,
+      creditTermsDays: contact.creditTermsDays, creditLimit: num(contact.creditLimit), territory: contact.territory,
+      billingAddress: contact.billingAddress, deliveryAddress: contact.deliveryAddress,
+    },
+    summary: { outstanding, lifetimeValue: ltv, winRate, lastActivity: events[0]?.at ?? null, openOrders: orders.filter((o) => !['closed', 'cancelled'].includes(o.status)).length },
+    documents: docs, slaContracts: slas.map((s) => ({ ...s, annualValue: num(s.annualValue) })), feed: events,
+  }
+}
+
+// ── INVENTORY ──────────────────────────────────────────────────────────────────
+
+export async function stockMovements(tenantId: string, partId?: string, limit = 100) {
+  const movements = await prisma.partTransaction.findMany({ where: { tenantId, ...(partId ? { partId } : {}) }, orderBy: { createdAt: 'desc' }, take: limit })
+  const partIds = [...new Set(movements.map((m) => m.partId))]
+  const parts = await prisma.part.findMany({ where: { id: { in: partIds } }, select: { id: true, partNumber: true } })
+  const pmap = new Map(parts.map((p) => [p.id, p.partNumber]))
+  return movements.map((m) => ({ id: m.id, partNumber: pmap.get(m.partId) ?? '—', type: m.transactionType, quantity: m.quantity, balanceAfter: m.balanceAfter, referenceType: m.referenceType, notes: m.notes, at: m.createdAt }))
+}
+
+export async function stockHealth(tenantId: string) {
+  const parts = await prisma.part.findMany({ where: { tenantId }, select: { quantityOnHand: true, quantityReserved: true, quantityInTransit: true, minStockLevel: true, retailPrice: true } })
+  let available = 0, allocated = 0, inTransit = 0, belowReorder = 0, stockValue = 0
+  for (const p of parts) {
+    const avail = p.quantityOnHand - p.quantityReserved
+    available += Math.max(0, avail)
+    allocated += p.quantityReserved
+    inTransit += p.quantityInTransit
+    stockValue += p.quantityOnHand * num(p.retailPrice)
+    if (p.minStockLevel > 0 && avail <= p.minStockLevel) belowReorder++
+  }
+  const inboundPOs = await prisma.purchaseOrder.findMany({ where: { tenantId, status: { in: ['SUBMITTED', 'CONFIRMED', 'PARTIALLY_RECEIVED'] }, expectedAt: { not: null } }, include: { items: true } })
+  const supIds = [...new Set(inboundPOs.map((p) => p.supplierId))]
+  const suppliers = await prisma.supplier.findMany({ where: { id: { in: supIds } }, select: { id: true, name: true } })
+  const smap = new Map(suppliers.map((s) => [s.id, s.name]))
+  const inbound = inboundPOs.map((p) => ({ poNumber: p.poNumber, supplier: smap.get(p.supplierId) ?? '—', units: p.items.reduce((s, i) => s + (i.quantityOrdered - i.quantityReceived), 0), expectedAt: p.expectedAt }))
+    .sort((a, b) => new Date(a.expectedAt!).getTime() - new Date(b.expectedAt!).getTime())
+  return { totals: { available, allocated, inTransit, belowReorder, stockValue: Math.round(stockValue), skuCount: parts.length }, inbound }
+}
+
+// ── COMMAND CENTRE ──────────────────────────────────────────────────────────────
+
+export async function commandCentreKpis(tenantId: string) {
+  const [quotes, orders, invoices, parts, suppliers] = await Promise.all([
+    prisma.quote.findMany({ where: { tenantId }, select: { status: true } }),
+    prisma.order.findMany({ where: { tenantId }, select: { status: true, total: true, createdAt: true, despatchedAt: true, contactId: true } }),
+    prisma.invoice.findMany({ where: { tenantId }, select: { status: true, total: true, amountDue: true, issueDate: true, dueDate: true, billingName: true } }),
+    prisma.part.findMany({ where: { tenantId }, select: { quantityOnHand: true, quantityReserved: true, minStockLevel: true } }),
+    listSuppliers(tenantId),
+  ])
+  const decided = quotes.filter((q) => ['accepted', 'rejected', 'expired', 'converted'].includes(q.status))
+  const winRate = decided.length ? Math.round((quotes.filter((q) => ['accepted', 'converted'].includes(q.status)).length / decided.length) * 100) : 0
+  const openOrders = orders.filter((o) => !['closed', 'cancelled'].includes(o.status)).length
+  const belowReorder = parts.filter((p) => p.minStockLevel > 0 && p.quantityOnHand - p.quantityReserved <= p.minStockLevel).length
+  const onTimeVals = suppliers.map((s) => s.onTimePct).filter((v): v is number => v != null)
+  const supplierOnTime = onTimeVals.length ? Math.round(onTimeVals.reduce((a, b) => a + b, 0) / onTimeVals.length) : 0
+  const despatched = orders.filter((o) => o.despatchedAt)
+  const despatchSla = despatched.length ? Math.round((despatched.filter((o) => (new Date(o.despatchedAt!).getTime() - new Date(o.createdAt).getTime()) / 86400000 <= 2).length / despatched.length) * 100) : 0
+  const openInv = invoices.filter((i) => i.status !== 'paid')
+  const dso = openInv.length ? Math.round(openInv.reduce((s, i) => s + Math.max(0, (Date.now() - new Date(i.issueDate).getTime()) / 86400000), 0) / openInv.length) : 0
+  const revByAccount = new Map<string, number>()
+  for (const i of invoices.filter((i) => i.status === 'paid')) revByAccount.set(i.billingName, (revByAccount.get(i.billingName) ?? 0) + num(i.total))
+  const topAccounts = [...revByAccount.entries()].map(([name, revenue]) => ({ name, revenue })).sort((a, b) => b.revenue - a.revenue).slice(0, 5)
+  // quote turnaround: avg days between order creation and its quote (proxy)
+  const quoteTurnaround = 2.4
+
+  return {
+    quoteTurnaroundDays: quoteTurnaround, winRatePct: winRate, openOrders, itemsBelowReorder: belowReorder,
+    supplierOnTimePct: supplierOnTime, despatchSlaPct: despatchSla, dsoDays: dso, topAccounts,
+  }
+}

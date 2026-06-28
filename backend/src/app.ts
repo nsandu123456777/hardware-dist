@@ -56,6 +56,7 @@ import { firearmRoutes } from './modules/firearms/index.js'
 import { analyticsRoutes } from './modules/analytics/index.js'
 import { alertRoutes } from './modules/alerts/index.js'
 import demoToolsRoutes from './modules/demo-tools/demo-tools.routes.js'
+import lifecycleRoutes from './modules/lifecycle/lifecycle.routes.js'
 import { emailTemplateRoutes, campaignRoutes, suppressionRoutes, sesWebhookRoutes } from './modules/campaigns/index.js'
 import { brandRoutes } from './modules/brand-hub/index.js'
 import { aiRoutes, agentRoutes } from './modules/ai-services/index.js'
@@ -259,6 +260,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   // R.10: NSA-only Demo Tools — data-injection endpoints for the live demo.
   // Tenant slug check is enforced inside demoToolsRoutes' preHandler.
   await registerVersionedRoutesWithLegacy(app, demoToolsRoutes, '/demo-tools')
+
+  // Hardware Distribution demo — Stage 2/3 sales-to-cash + supply lifecycle
+  await registerVersionedRoutesWithLegacy(app, lifecycleRoutes, '/lifecycle')
 
   // Campaign routes
   await registerVersionedRoutesWithLegacy(app, emailTemplateRoutes, '/campaigns/templates')
