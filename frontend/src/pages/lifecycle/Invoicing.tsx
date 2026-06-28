@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Banknote, CheckCircle2 } from 'lucide-react'
 import { PageContainer } from '@/components/layout'
@@ -52,8 +53,13 @@ export default function Invoicing() {
               <TableBody>
                 {(invoices ?? []).map((i: any) => (
                   <TableRow key={i.id}>
-                    <TableCell className="font-medium">{i.invoiceNumber}{i.glPostedAt && <span className="ml-1.5 text-[10px] text-emerald-500">● GL</span>}</TableCell>
-                    <TableCell className="max-w-[16rem] truncate">{i.billingName}</TableCell>
+                    <TableCell className="font-medium">
+                      {i.sourceOrderId ? <Link to={`/orders/${i.sourceOrderId}`} className="hover:text-primary">{i.invoiceNumber}</Link> : i.invoiceNumber}
+                      {i.glPostedAt && <span className="ml-1.5 text-[10px] text-emerald-500">● GL</span>}
+                    </TableCell>
+                    <TableCell className="max-w-[16rem] truncate">
+                      {i.contactId ? <Link to={`/accounts/${i.contactId}`} className="hover:text-primary">{i.billingName}</Link> : i.billingName}
+                    </TableCell>
                     <TableCell><Badge className={cn('capitalize', INV_COLOR[i.status])}>{i.status.replace(/_/g, ' ')}</Badge></TableCell>
                     <TableCell className="text-sm text-muted-foreground">{fmtDate(i.issueDate)}</TableCell>
                     <TableCell className="text-sm text-muted-foreground">{fmtDate(i.dueDate)}</TableCell>

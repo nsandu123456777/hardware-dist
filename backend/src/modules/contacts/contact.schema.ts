@@ -88,6 +88,13 @@ export const createContactSchema = z.object({
   linkedinUrl: z.string().url().optional().nullable(),
   twitterHandle: z.string().max(100).optional().nullable(),
   lifecycleStage: z.enum(lifecycleStages).optional().default('lead'),
+  // Hardware demo (S2/3): account record fields
+  contactType: z.enum(contactTypes).optional().nullable(),
+  tradingName: z.string().max(300).optional().nullable(),
+  legalName: z.string().max(300).optional().nullable(),
+  territory: z.string().max(50).optional().nullable(),
+  creditTermsDays: z.number().int().min(0).optional().nullable(),
+  creditLimit: z.number().min(0).optional().nullable(),
   leadScore: z.number().int().min(0).max(100).optional().default(0),
   source: z.string().max(200).optional().nullable(),
   customFields: z.record(z.unknown()).optional().default({}),

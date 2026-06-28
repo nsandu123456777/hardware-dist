@@ -127,6 +127,12 @@ function toContactResponse(
     twitterHandle: contact.twitterHandle,
     lifecycleStage: contact.lifecycleStage as ContactResponse['lifecycleStage'],
     contactType: (contact.contactType as ContactResponse['contactType']) ?? null,
+    // Hardware demo (S2/3): account record fields
+    tradingName: (contact as { tradingName?: string | null }).tradingName ?? null,
+    legalName: (contact as { legalName?: string | null }).legalName ?? null,
+    territory: (contact as { territory?: string | null }).territory ?? null,
+    creditTermsDays: (contact as { creditTermsDays?: number | null }).creditTermsDays ?? null,
+    creditLimit: (contact as { creditLimit?: { toNumber(): number } | null }).creditLimit?.toNumber?.() ?? null,
     leadScore: contact.leadScore,
     source: contact.source,
     customFields: contact.customFields as Record<string, unknown>,

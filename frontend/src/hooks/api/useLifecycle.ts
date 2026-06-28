@@ -93,6 +93,8 @@ export const useReceivePO = () =>
   useLifecycleMutation<{ id: string }>(({ id }) => api.post(`/lifecycle/purchase-orders/${id}/receive`, {}).then((r) => r.data.data))
 export const useSuppliers = () =>
   useQuery({ queryKey: lk.suppliers, queryFn: () => unwrap<any[]>(api.get('/lifecycle/suppliers')) })
+export const useSupplier = (id: string) =>
+  useQuery({ queryKey: ['lifecycle', 'supplier', id], queryFn: () => unwrap<any>(api.get(`/lifecycle/suppliers/${id}`)), enabled: !!id })
 
 // ── Accounts ──
 export const useAccountFeed = (id: string) =>

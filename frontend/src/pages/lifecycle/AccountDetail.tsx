@@ -65,8 +65,13 @@ export default function AccountDetail() {
               <div className="relative space-y-4 before:absolute before:left-[15px] before:top-1 before:h-full before:w-px before:bg-border">
                 {feed.map((e: any, i: number) => {
                   const Icon = EVENT_ICON[e.type] ?? FileText
-                  return (
-                    <div key={i} className="relative flex gap-3 pl-0">
+                  const to =
+                    e.type === 'order' && e.entityId ? `/orders/${e.entityId}`
+                      : e.type === 'quote' && e.entityId ? `/billing/quotes/${e.entityId}`
+                        : e.type === 'invoice' || e.type === 'payment' ? '/invoicing'
+                          : null
+                  const inner = (
+                    <>
                       <span className={cn('z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border bg-card', EVENT_TONE[e.type])}><Icon className="h-4 w-4" /></span>
                       <div className="flex-1 pt-0.5">
                         <div className="flex items-center justify-between">
@@ -78,7 +83,12 @@ export default function AccountDetail() {
                           {e.status && <Badge variant="secondary" className="text-[10px] capitalize">{e.status.replace(/_/g, ' ')}</Badge>}
                         </div>
                       </div>
-                    </div>
+                    </>
+                  )
+                  return to ? (
+                    <Link key={i} to={to} className="relative -mx-1 flex gap-3 rounded-md px-1 transition-colors hover:bg-accent/40">{inner}</Link>
+                  ) : (
+                    <div key={i} className="relative flex gap-3 pl-0">{inner}</div>
                   )
                 })}
               </div>

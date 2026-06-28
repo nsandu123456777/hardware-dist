@@ -43,6 +43,8 @@ import {
   UserPlus,
   UsersRound,
   Target,
+  Truck,
+  Warehouse,
 } from 'lucide-react'
 import { AnimatedIcon, type IconAnimationVariant } from '@/components/ui/animated-icon'
 import { cn } from '@/utils/cn'
@@ -91,6 +93,13 @@ const navigationIcons: Record<string, NavIconConfig> = {
   '/security/dashboard': { icon: LayoutDashboard, animation: 'pulse' }, // Security dashboard (Phase 6.5)
   '/inbox': { icon: Inbox, animation: 'wiggle' }, // Inbox
   '/copilot': { icon: Bot, animation: 'nod' }, // AI workspace — Copilot
+  // Hardware Distribution — Stage 2/3 lifecycle workspaces (unique icons)
+  '/command-centre': { icon: LayoutDashboard, animation: 'pulse' },
+  '/accounts': { icon: Building2, animation: 'pulse' },
+  '/orders': { icon: ShoppingCart, animation: 'bounce' },
+  '/invoicing': { icon: Receipt, animation: 'slide-up' },
+  '/procurement': { icon: Truck, animation: 'drive' },
+  '/inventory': { icon: Warehouse, animation: 'pulse' },
   // NSA Security demo items — distinct icons per item (Phase 6.5 fix)
   '/security/quote-requests': { icon: Sparkles, animation: 'zap' }, // AI-parsed quote enquiries
   '/security/calendar': { icon: Calendar, animation: 'pulse' }, // Operations calendar

@@ -244,7 +244,7 @@ export async function recordInvoicePayment(tenantId: string, _userId: string | u
 
 export async function listInvoices(tenantId: string, status?: string) {
   const invoices = await prisma.invoice.findMany({ where: { tenantId, ...(status ? { status: status as never } : {}) }, orderBy: { issueDate: 'desc' } })
-  return invoices.map((i) => ({ id: i.id, invoiceNumber: i.invoiceNumber, status: i.status, total: num(i.total), amountDue: num(i.amountDue), billingName: i.billingName, issueDate: i.issueDate, dueDate: i.dueDate, glPostedAt: i.glPostedAt }))
+  return invoices.map((i) => ({ id: i.id, invoiceNumber: i.invoiceNumber, status: i.status, total: num(i.total), amountDue: num(i.amountDue), billingName: i.billingName, issueDate: i.issueDate, dueDate: i.dueDate, glPostedAt: i.glPostedAt, sourceOrderId: i.sourceOrderId, contactId: i.contactId }))
 }
 
 export async function getInvoice(tenantId: string, id: string) {
@@ -381,7 +381,44 @@ export async function listSuppliers(tenantId: string) {
   })
 }
 
+export async function getSupplierDetail(tenantId: string, id: string) {
+  const s = await prisma.supplier.findFirst({ where: { id, tenantId } })
+  if (!s) throw new NotFoundError('Supplier not found')
+  const received = await prisma.purchaseOrder.findMany({ where: { tenantId, supplierId: id, status: 'RECEIVED', receivedAt: { not: null }, expectedAt: { not: null }, orderedAt: { not: null } }, select: { expectedAt: true, receivedAt: true, orderedAt: true } })
+  let onTime = 0, leadSum = 0
+  for (const r of received) {
+    if (new Date(r.receivedAt!) <= new Date(r.expectedAt!)) onTime++
+    leadSum += Math.round((new Date(r.receivedAt!).getTime() - new Date(r.orderedAt!).getTime()) / 86400000)
+  }
+  const pos = await prisma.purchaseOrder.findMany({ where: { tenantId, supplierId: id }, orderBy: { createdAt: 'desc' }, take: 20, include: { items: true } })
+  const products = await prisma.part.findMany({ where: { tenantId, primarySupplierId: id }, select: { id: true, partNumber: true, partName: true, quantityOnHand: true, leadTimeDays: true } })
+  return {
+    supplier: {
+      id: s.id, name: s.name, code: s.code, contactPerson: s.contactPerson, email: s.email, phone: s.phone, website: s.website,
+      address: s.address, city: s.city, province: s.province, country: s.country, accountNumber: s.accountNumber,
+      paymentTerms: s.paymentTerms, taxNumber: s.taxNumber, currency: s.defaultCurrency, leadTimeDays: s.defaultLeadTimeDays,
+      onTimeTarget: s.onTimeTargetPct, notes: s.notes,
+    },
+    scorecard: {
+      onTimePct: received.length ? Math.round((onTime / received.length) * 100) : null,
+      receivedCount: received.length,
+      avgLeadDays: received.length ? Math.round(leadSum / received.length) : null,
+      openPoCount: pos.filter((p) => ['SUBMITTED', 'CONFIRMED', 'PARTIALLY_RECEIVED'].includes(p.status)).length,
+    },
+    purchaseOrders: pos.map((p) => ({ id: p.id, poNumber: p.poNumber, status: p.status, totalAmount: num(p.totalAmount), expectedAt: p.expectedAt, receivedAt: p.receivedAt, lineCount: p.items.length })),
+    products: products.map((p) => ({ id: p.id, partNumber: p.partNumber, partName: p.partName, quantityOnHand: p.quantityOnHand, leadTimeDays: p.leadTimeDays })),
+  }
+}
+
 // ── ACCOUNT FEED ──────────────────────────────────────────────────────────────
+
+export async function listAccounts(tenantId: string) {
+  const contacts = await prisma.contact.findMany({ where: { tenantId, deletedAt: null }, orderBy: { createdAt: 'asc' } })
+  return contacts.map((c) => ({
+    id: c.id, firstName: c.firstName, lastName: c.lastName, tradingName: c.tradingName, email: c.email,
+    jobTitle: c.jobTitle, territory: c.territory, creditTermsDays: c.creditTermsDays, creditLimit: num(c.creditLimit) || null,
+  }))
+}
 
 export async function accountFeed(tenantId: string, contactId: string) {
   const contact = await prisma.contact.findFirst({ where: { id: contactId, tenantId } })
@@ -393,14 +430,14 @@ export async function accountFeed(tenantId: string, contactId: string) {
     prisma.accountDocument.findMany({ where: { tenantId, contactId } }),
     prisma.slaContract.findMany({ where: { tenantId, contactId } }),
   ])
-  const events: { type: string; ref: string; label: string; amount?: number; status?: string; at: Date }[] = []
-  for (const q of quotes) events.push({ type: 'quote', ref: q.quoteNumber, label: `Quote ${q.quoteNumber}`, amount: num(q.total), status: q.status, at: q.createdAt })
-  for (const o of orders) events.push({ type: 'order', ref: o.orderNumber, label: `Order ${o.orderNumber}`, amount: num(o.total), status: o.status, at: o.createdAt })
+  const events: { type: string; ref: string; entityId?: string; label: string; amount?: number; status?: string; at: Date }[] = []
+  for (const q of quotes) events.push({ type: 'quote', ref: q.quoteNumber, entityId: q.id, label: `Quote ${q.quoteNumber}`, amount: num(q.total), status: q.status, at: q.createdAt })
+  for (const o of orders) events.push({ type: 'order', ref: o.orderNumber, entityId: o.id, label: `Order ${o.orderNumber}`, amount: num(o.total), status: o.status, at: o.createdAt })
   for (const i of invoices) {
-    events.push({ type: 'invoice', ref: i.invoiceNumber, label: `Invoice ${i.invoiceNumber}`, amount: num(i.total), status: i.status, at: i.issueDate })
-    if (i.paidAt) events.push({ type: 'payment', ref: i.invoiceNumber, label: `Payment received — ${i.invoiceNumber}`, amount: num(i.total), status: 'paid', at: i.paidAt })
+    events.push({ type: 'invoice', ref: i.invoiceNumber, entityId: i.id, label: `Invoice ${i.invoiceNumber}`, amount: num(i.total), status: i.status, at: i.issueDate })
+    if (i.paidAt) events.push({ type: 'payment', ref: i.invoiceNumber, entityId: i.id, label: `Payment received — ${i.invoiceNumber}`, amount: num(i.total), status: 'paid', at: i.paidAt })
   }
-  for (const s of slas) events.push({ type: 'sla', ref: s.contractNumber, label: `${s.title}`, amount: num(s.annualValue), status: s.status, at: s.startDate })
+  for (const s of slas) events.push({ type: 'sla', ref: s.contractNumber, entityId: s.id, label: `${s.title}`, amount: num(s.annualValue), status: s.status, at: s.startDate })
   events.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
 
   const outstanding = invoices.filter((i) => i.status !== 'paid').reduce((s, i) => s + (num(i.amountDue) || num(i.total)), 0)

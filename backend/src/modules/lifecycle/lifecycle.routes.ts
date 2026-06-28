@@ -72,8 +72,14 @@ export default async function lifecycleRoutes(app: FastifyInstance): Promise<voi
   app.get('/suppliers', { preHandler: read }, async (r, reply) =>
     success(reply, await svc.listSuppliers(tid(r)))
   )
+  app.get<IdParams>('/suppliers/:id', { preHandler: read }, async (r, reply) =>
+    success(reply, await svc.getSupplierDetail(tid(r), r.params.id))
+  )
 
   // ── Accounts ──
+  app.get('/accounts', { preHandler: read }, async (r, reply) =>
+    success(reply, await svc.listAccounts(tid(r)))
+  )
   app.get<IdParams>('/accounts/:id/feed', { preHandler: read }, async (r, reply) =>
     success(reply, await svc.accountFeed(tid(r), r.params.id))
   )

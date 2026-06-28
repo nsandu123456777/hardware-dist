@@ -60,6 +60,8 @@ const InventoryDashboard = lazy(() => import('@/pages/lifecycle/InventoryDashboa
 const AccountsList = lazy(() => import('@/pages/lifecycle/AccountsList'))
 const AccountDetail = lazy(() => import('@/pages/lifecycle/AccountDetail'))
 const Invoicing = lazy(() => import('@/pages/lifecycle/Invoicing'))
+const SupplierDetail = lazy(() => import('@/pages/lifecycle/SupplierDetail'))
+const PurchaseOrderDetail = lazy(() => import('@/pages/lifecycle/PurchaseOrderDetail'))
 const Knowledge = lazy(() => import('@/pages/Knowledge'))
 const KnowledgeDetail = lazy(() => import('@/pages/KnowledgeDetail'))
 const KnowledgeSettings = lazy(() => import('@/pages/KnowledgeSettings'))
@@ -237,6 +239,8 @@ function App() {
                     <Route path="orders" element={<Orders />} />
                     <Route path="orders/:id" element={<OrderDetail />} />
                     <Route path="procurement" element={<Procurement />} />
+                    <Route path="procurement/po/:id" element={<PurchaseOrderDetail />} />
+                    <Route path="suppliers/:id" element={<SupplierDetail />} />
                     <Route path="inventory" element={<InventoryDashboard />} />
                     <Route path="accounts" element={<AccountsList />} />
                     <Route path="accounts/:id" element={<AccountDetail />} />

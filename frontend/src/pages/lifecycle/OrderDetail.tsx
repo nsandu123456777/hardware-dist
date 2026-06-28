@@ -74,7 +74,14 @@ export default function OrderDetail() {
             <h1 className="text-xl font-semibold">{order.orderNumber}</h1>
             <Badge className={cn('capitalize', STATUS_COLOR[order.status])}>{order.status.replace(/_/g, ' ')}</Badge>
           </div>
-          <p className="text-sm text-muted-foreground">{order.account?.name ?? order.accountName} · {formatCurrency(order.total)}</p>
+          <p className="text-sm text-muted-foreground">
+            {order.contactId ? (
+              <Link to={`/accounts/${order.contactId}`} className="hover:text-primary">{order.account?.name ?? order.accountName}</Link>
+            ) : (
+              order.account?.name ?? order.accountName
+            )}
+            {' · '}{formatCurrency(order.total)}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {canAllocate && (
@@ -103,7 +110,7 @@ export default function OrderDetail() {
         {order.sourceQuote && <Link to="/billing?tab=quotes" className="rounded-full border px-2.5 py-1 hover:bg-accent">Quote {order.sourceQuote.quoteNumber}</Link>}
         <span className="rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-primary">Order {order.orderNumber}</span>
         {order.relatedPurchaseOrders.map((po) => (
-          <Link key={po.id} to="/procurement" className="rounded-full border px-2.5 py-1 hover:bg-accent">PO {po.poNumber} ({po.status})</Link>
+          <Link key={po.id} to={`/procurement/po/${po.id}`} className="rounded-full border px-2.5 py-1 hover:bg-accent">PO {po.poNumber} ({po.status})</Link>
         ))}
         {order.invoice && <Link to="/invoicing" className="rounded-full border px-2.5 py-1 hover:bg-accent">Invoice {order.invoice.invoiceNumber} ({order.invoice.status})</Link>}
       </div>
