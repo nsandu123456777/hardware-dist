@@ -144,19 +144,22 @@ export const CUSTOM_FIELD_ENTITY_TYPES = [
 // Names here are the relabels shown in the sidebar (Enquiries = inbox,
 // Accounts = contacts, Catalog = parts).
 export const NAVIGATION_ITEMS = [
+  { name: 'Command Centre', href: '/command-centre' },
   { name: 'Enquiries', href: '/inbox' },
-  { name: 'Accounts', href: '/contacts' },
+  { name: 'Accounts', href: '/accounts' },
   { name: 'Catalog', href: '/parts' },
   { name: 'Quotes', href: '/billing?tab=quotes' },
-  { name: 'Invoices', href: '/billing?tab=invoices' },
-  { name: 'Analytics', href: '/analytics' },
+  { name: 'Orders', href: '/orders' },
+  { name: 'Invoicing', href: '/invoicing' },
+  { name: 'Procurement', href: '/procurement' },
+  { name: 'Inventory', href: '/inventory' },
   { name: 'Copilot', href: '/copilot' },
 ] as const
 
 export const BOTTOM_NAVIGATION_ITEMS = [{ name: 'Settings', href: '/settings' }] as const
 
-// Hardware Distribution demo: three groups — Overview, Sales, AI.
-export type NavGroupId = 'overview' | 'sales' | 'ai-workspace'
+// Hardware Distribution demo: Overview, Sales, Supply, AI.
+export type NavGroupId = 'overview' | 'sales' | 'supply' | 'ai-workspace'
 
 export interface NavGroup {
   id: NavGroupId
@@ -168,12 +171,17 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     id: 'overview',
     label: 'Overview',
-    items: ['/inbox', '/analytics'],
+    items: ['/command-centre', '/inbox'],
   },
   {
     id: 'sales',
     label: 'Sales',
-    items: ['/contacts', '/parts', '/billing?tab=quotes', '/billing?tab=invoices'],
+    items: ['/accounts', '/parts', '/billing?tab=quotes', '/orders', '/invoicing'],
+  },
+  {
+    id: 'supply',
+    label: 'Supply',
+    items: ['/procurement', '/inventory'],
   },
   {
     id: 'ai-workspace',

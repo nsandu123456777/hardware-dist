@@ -51,6 +51,15 @@ const InvoiceBuilder = lazy(() => import('@/pages/invoices/InvoiceBuilder'))
 const Sequences = lazy(() => import('@/pages/Sequences'))
 const SequenceDetail = lazy(() => import('@/pages/SequenceDetail'))
 const Copilot = lazy(() => import('@/pages/Copilot'))
+// Hardware Distribution — Stage 2/3 lifecycle workspaces
+const CommandCentre = lazy(() => import('@/pages/lifecycle/CommandCentre'))
+const Orders = lazy(() => import('@/pages/lifecycle/Orders'))
+const OrderDetail = lazy(() => import('@/pages/lifecycle/OrderDetail'))
+const Procurement = lazy(() => import('@/pages/lifecycle/Procurement'))
+const InventoryDashboard = lazy(() => import('@/pages/lifecycle/InventoryDashboard'))
+const AccountsList = lazy(() => import('@/pages/lifecycle/AccountsList'))
+const AccountDetail = lazy(() => import('@/pages/lifecycle/AccountDetail'))
+const Invoicing = lazy(() => import('@/pages/lifecycle/Invoicing'))
 const Knowledge = lazy(() => import('@/pages/Knowledge'))
 const KnowledgeDetail = lazy(() => import('@/pages/KnowledgeDetail'))
 const KnowledgeSettings = lazy(() => import('@/pages/KnowledgeSettings'))
@@ -223,6 +232,15 @@ function App() {
                         modules still wire up at this path. */}
                     {/* Security Command Center is the post-login landing (NSA fork). */}
                     <Route index element={<Navigate to="/inbox" replace />} />
+                    {/* Hardware Distribution — Stage 2/3 lifecycle workspaces */}
+                    <Route path="command-centre" element={<CommandCentre />} />
+                    <Route path="orders" element={<Orders />} />
+                    <Route path="orders/:id" element={<OrderDetail />} />
+                    <Route path="procurement" element={<Procurement />} />
+                    <Route path="inventory" element={<InventoryDashboard />} />
+                    <Route path="accounts" element={<AccountsList />} />
+                    <Route path="accounts/:id" element={<AccountDetail />} />
+                    <Route path="invoicing" element={<Invoicing />} />
                     <Route path="dashboard" element={<SecurityDashboard />} />
                     <Route path="dashboard/executive" element={<ExecutiveDashboard />} />
                     <Route path="analytics" element={<AnalyticsWorkspace />} />
