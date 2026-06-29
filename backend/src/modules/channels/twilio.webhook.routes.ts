@@ -13,14 +13,15 @@ import { logger } from '../../utils/logger.js'
 
 // Chatwoot API inbox config
 const CHATWOOT_BASE_URL = process.env.CHATWOOT_BASE_URL || 'https://app.chatwoot.com'
-const CHATWOOT_ACCOUNT_ID = 135913
-const CHATWOOT_API_TOKEN = 'REDACTED'
-const CHATWOOT_INBOX_ID = 94868
+const CHATWOOT_ACCOUNT_ID = Number(process.env.CHATWOOT_ACCOUNT_ID || 0)
+const CHATWOOT_API_TOKEN = process.env.CHATWOOT_API_TOKEN || ''
+const CHATWOOT_INBOX_ID = Number(process.env.CHATWOOT_INBOX_ID || 0)
 
-// Twilio credentials for sending replies
-const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID || 'REDACTED'
-const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN || 'REDACTED'
-const TWILIO_WHATSAPP_NUMBER = 'whatsapp:+27600181201'
+// Twilio credentials for sending replies — configured via env only, no
+// hardcoded fallbacks (this WhatsApp/Chatwoot bridge is unused by the demo).
+const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID || ''
+const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN || ''
+const TWILIO_WHATSAPP_NUMBER = process.env.TWILIO_WHATSAPP_NUMBER || 'whatsapp:+27600181201'
 
 /**
  * Parse Twilio's URL-encoded webhook body
